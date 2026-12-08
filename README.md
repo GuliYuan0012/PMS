@@ -32,5 +32,3 @@ cd frontend && npm install && npm run dev
 
 - `main`：稳定分支，可直接部署
 - 功能开发从 `main` 切出 `feature/xxx`，合并前跑通构建
-
-这是一行用于回滚演练的测试文字。
