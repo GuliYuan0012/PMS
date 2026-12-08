@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: pms-backend
+  profiles:
+    active: dev
+  web:
+    resources:
+      # 前端打包产物由构建流程拷贝到 static/，此处仅做兜底
+      static-locations: classpath:/static/
+
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+  error:
+    # 生产不暴露异常细节，统一走 GlobalExceptionHandler
+    include-stacktrace: never
+    include-message: never
+    include-exception: false
+
+app:
+  upload-dir: ${APP_UPLOAD_DIR:./uploads}
+  jwt:
+    # 仅 dev 兜底；test/prod 必须通过环境变量注入
+    secret: ${JWT_SECRET:dev-only-secret-please-change-me-32bytes}
+    expire-minutes: 120
