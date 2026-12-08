@@ -2,38 +2,42 @@ package com.pms.common;
 
 /**
  * 业务错误码。
- * <p>命名规则：HTTP 状态段 + 2 位业务序号，与 {@code docs/02-架构.md} §5.2 保持一致。
+ *
+ * <p>业务码与 HTTP 状态码**分开维护**：像 1002/1003 这类三位业务码无法用除 100 的方式推导，
+ * 因此每条错误码都显式声明 HTTP 状态。
  */
 public enum ErrorCode {
 
-    SUCCESS(0, "ok"),
+    SUCCESS(0, 200, "ok"),
 
-    PARAM_INVALID(40001, "参数校验失败"),
-    BODY_UNREADABLE(40002, "请求体格式错误"),
+    PARAM_INVALID(40001, 400, "参数校验失败"),
+    BODY_UNREADABLE(40002, 400, "请求体格式错误"),
 
-    UNAUTHORIZED(40101, "未登录或令牌缺失"),
-    TOKEN_EXPIRED(40102, "登录已过期，请重新登录"),
-    TOKEN_INVALID(40103, "令牌无效"),
+    UNAUTHORIZED(1002, 401, "未登录或令牌缺失"),
+    TOKEN_EXPIRED(1002, 401, "登录已过期，请重新登录"),
+    TOKEN_INVALID(1002, 401, "令牌无效"),
 
-    FORBIDDEN(40301, "无权访问该资源"),
-    ACCOUNT_DISABLED(40302, "账号已被禁用"),
+    FORBIDDEN(1003, 403, "无权访问该资源"),
+    ACCOUNT_DISABLED(1003, 403, "账号已被禁用"),
 
-    NOT_FOUND(40401, "资源不存在"),
+    NOT_FOUND(40401, 404, "资源不存在"),
 
-    STATE_CONFLICT(40901, "当前状态不允许该操作"),
-    DUPLICATE_SUBMIT(40902, "请勿重复提交"),
+    STATE_CONFLICT(40901, 409, "当前状态不允许该操作"),
+    DUPLICATE_SUBMIT(40902, 409, "请勿重复提交"),
 
-    BUSINESS_RULE(42201, "业务规则不满足"),
-    TOO_MANY_REQUESTS(42901, "请求过于频繁"),
+    BUSINESS_RULE(42201, 422, "业务规则不满足"),
+    TOO_MANY_REQUESTS(42901, 429, "请求过于频繁"),
 
-    INTERNAL_ERROR(50001, "服务器内部错误"),
-    SERVICE_UNAVAILABLE(50301, "服务暂不可用");
+    INTERNAL_ERROR(50001, 500, "服务器内部错误"),
+    SERVICE_UNAVAILABLE(50301, 503, "服务暂不可用");
 
     private final int code;
+    private final int httpStatus;
     private final String message;
 
-    ErrorCode(int code, String message) {
+    ErrorCode(int code, int httpStatus, String message) {
         this.code = code;
+        this.httpStatus = httpStatus;
         this.message = message;
     }
 
@@ -41,12 +45,11 @@ public enum ErrorCode {
         return code;
     }
 
-    public String message() {
-        return message;
+    public int httpStatus() {
+        return httpStatus;
     }
 
-    /** 由业务码推导 HTTP 状态码，例如 40301 -> 403。 */
-    public int httpStatus() {
-        return code / 100;
+    public String message() {
+        return message;
     }
 }

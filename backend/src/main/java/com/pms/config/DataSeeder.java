@@ -3,7 +3,9 @@ package com.pms.config;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -60,9 +62,13 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
+        // 权限数据独立初始化：即使业务数据早已存在，V2 新增的权限表也要补齐
+        seedPermissions();
+        seedRolePermissions();
+
         Integer existing = jdbc.queryForObject("SELECT COUNT(*) FROM sys_user", Integer.class);
         if (existing != null && existing > 0) {
-            log.info("[种子数据] 已初始化过（sys_user={} 条），跳过", existing);
+            log.info("[种子数据] 业务数据已初始化过（sys_user={} 条），跳过", existing);
             return;
         }
 
@@ -183,5 +189,101 @@ public class DataSeeder implements CommandLineRunner {
                         LocalDateTime.now().minusDays(5));
             }
         }
+    }
+    /** 42 个权限点（与 docs/04-权限.md §一 完全一致）。 */
+    private void seedPermissions() {
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM permissions", Integer.class);
+        if (count != null && count > 0) {
+            log.info("[种子数据] 权限点已存在（permissions={} 条），跳过", count);
+            return;
+        }
+        String[][] rows = {
+                {"auth:login", "auth", "login", "用手机号+密码或验证码换取令牌"},
+                {"auth:me", "auth", "me", "读取当前登录人的基本信息与角色"},
+                {"house:read", "house", "read", "查看本人作为业主/租户/成员的房屋"},
+                {"house:bind", "house", "bind", "提交产权认证并绑定到某套房屋"},
+                {"house:manage", "house", "manage", "维护楼栋、单元、房屋基础档案"},
+                {"resident:read", "resident", "read", "查看某套房屋的业主/租户/成员名单"},
+                {"resident:manage", "resident", "manage", "邀请租户、移除家庭成员、登记退租"},
+                {"bill:read", "bill", "read", "查看本人名下房屋的账单与欠费"},
+                {"bill:pay", "bill", "pay", "对本人账单发起在线支付"},
+                {"bill:receipt", "bill", "receipt", "下载本人支付流水对应的电子收据"},
+                {"bill:read_all", "bill", "read_all", "查看全小区账单（财务视角）"},
+                {"bill:generate", "bill", "generate", "按账期批量生成账单草稿"},
+                {"bill:publish", "bill", "publish", "把草稿账单发布为待缴"},
+                {"bill:void", "bill", "void", "作废尚未产生支付的账单"},
+                {"bill:collect", "bill", "collect", "核销现金/转账等线下收款"},
+                {"fee:read", "fee", "read", "查看费用项与费率配置"},
+                {"fee:manage", "fee", "manage", "新增/修改费用项与费率"},
+                {"order:submit", "order", "submit", "以住户身份提交报修（含紧急上报）"},
+                {"order:read", "order", "read", "查看本人有权房屋的工单及流转记录"},
+                {"order:cancel", "order", "cancel", "撤销本人提交且尚未开工的工单"},
+                {"order:accept", "order", "accept", "对本人房屋的待验收工单做验收"},
+                {"order:pool", "order", "pool", "查看全小区工单池并按紧急度排序"},
+                {"order:create_offline", "order", "create_offline", "客服代不会用手机的住户录入工单"},
+                {"order:assign", "order", "assign", "派单、撤回派单、转派给维修工"},
+                {"order:merge", "order", "merge", "把重复工单并入主单"},
+                {"order:invalidate", "order", "invalidate", "把误报/越权工单判为无效并关闭"},
+                {"order:log", "order", "log", "查看任意工单的完整流转记录"},
+                {"order:task_read", "order", "task_read", "维修工查看派给自己的任务列表"},
+                {"order:work", "order", "work", "维修工接单、到场、挂起、完工等操作"},
+                {"visitor:verify", "visitor", "verify", "扫描访客二维码并核验放行"},
+                {"visitor:register", "visitor", "register", "手工登记无预约访客"},
+                {"visitor:read", "visitor", "read", "查看访客进出记录"},
+                {"incident:create", "incident", "create", "上报门口/公共区域异常事件"},
+                {"notice:read", "notice", "read", "查看与自己房屋相关的公告"},
+                {"notice:publish", "notice", "publish", "发布/撤回公告并指定楼栋范围"},
+                {"report:export", "report", "export", "导出月度收缴报表"},
+                {"dashboard:read", "dashboard", "read", "查看收缴率与欠费 TOP 看板"},
+                {"user:read", "user", "read", "查看员工账号列表"},
+                {"user:create", "user", "create", "创建员工账号并分配岗位"},
+                {"user:disable", "user", "disable", "启用/禁用员工账号"},
+                {"system:dict", "system", "dict", "维护费用类型等数据字典"},
+                {"system:audit", "system", "audit", "查询敏感操作审计日志"}
+        };
+        for (String[] r : rows) {
+            jdbc.update("INSERT INTO permissions (code, module, action, description) VALUES (?, ?, ?, ?)",
+                    r[0], r[1], r[2], r[3]);
+        }
+        log.info("[种子数据] 写入权限点 {} 条", rows.length);
+    }
+
+    /** 4 个基础角色的权限映射（与 docs/04-权限.md §二 完全一致，共 49 条）。 */
+    private void seedRolePermissions() {
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM role_permissions", Integer.class);
+        if (count != null && count > 0) {
+            log.info("[种子数据] 角色权限已存在（role_permissions={} 条），跳过", count);
+            return;
+        }
+        Map<String, List<String>> mapping = new LinkedHashMap<>();
+        mapping.put("GUEST", List.of("auth:login"));
+        mapping.put("RESIDENT", List.of(
+                "auth:login", "auth:me", "house:read", "house:bind",
+                "resident:read", "resident:manage",
+                "bill:read", "bill:pay", "bill:receipt",
+                "order:submit", "order:read", "order:cancel", "order:accept",
+                "notice:read"));
+        mapping.put("STAFF", List.of(
+                "auth:login", "auth:me",
+                "bill:read_all", "bill:generate", "bill:publish", "bill:void", "bill:collect",
+                "fee:read", "fee:manage",
+                "order:pool", "order:create_offline", "order:assign", "order:merge",
+                "order:invalidate", "order:log", "order:task_read", "order:work",
+                "visitor:verify", "visitor:register", "visitor:read", "incident:create",
+                "notice:read", "notice:publish",
+                "report:export", "dashboard:read"));
+        mapping.put("ADMIN", List.of(
+                "auth:login", "auth:me", "house:manage", "fee:read",
+                "user:read", "user:create", "user:disable",
+                "system:dict", "system:audit"));
+
+        int total = 0;
+        for (Map.Entry<String, List<String>> e : mapping.entrySet()) {
+            for (String code : e.getValue()) {
+                jdbc.update("INSERT INTO role_permissions (role, permission_code) VALUES (?, ?)", e.getKey(), code);
+                total++;
+            }
+        }
+        log.info("[种子数据] 写入角色权限映射 {} 条（GUEST/RESIDENT/STAFF/ADMIN）", total);
     }
 }
