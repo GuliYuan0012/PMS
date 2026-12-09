@@ -72,7 +72,7 @@ const routes = [
   {
     path: '/admin/houses',
     name: 'admin-houses',
-    component: () => import('@/views/PlaceholderView.vue'),
+    component: () => import('@/views/AdminHousesView.vue'),
     meta: { title: '基础数据', requiresAuth: true, roles: ['ADMIN'] }
   },
   {
