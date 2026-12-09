@@ -192,11 +192,8 @@ public class DataSeeder implements CommandLineRunner {
     }
     /** 42 个权限点（与 docs/04-权限.md §一 完全一致）。 */
     private void seedPermissions() {
-        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM permissions", Integer.class);
-        if (count != null && count > 0) {
-            log.info("[种子数据] 权限点已存在（permissions={} 条），跳过", count);
-            return;
-        }
+        // 不能"有数据就跳过"：迁移脚本（如 V4）可能已插入部分权限点，
+        // 那样会导致其余权限点永远补不齐。这里改为逐条 INSERT IGNORE，天然幂等。
         String[][] rows = {
                 {"auth:login", "auth", "login", "用手机号+密码或验证码换取令牌"},
                 {"auth:me", "auth", "me", "读取当前登录人的基本信息与角色"},
@@ -242,7 +239,7 @@ public class DataSeeder implements CommandLineRunner {
                 {"system:audit", "system", "audit", "查询敏感操作审计日志"}
         };
         for (String[] r : rows) {
-            jdbc.update("INSERT INTO permissions (code, module, action, description) VALUES (?, ?, ?, ?)",
+            jdbc.update("INSERT IGNORE INTO permissions (code, module, action, description) VALUES (?, ?, ?, ?)",
                     r[0], r[1], r[2], r[3]);
         }
         log.info("[种子数据] 写入权限点 {} 条", rows.length);
@@ -250,11 +247,7 @@ public class DataSeeder implements CommandLineRunner {
 
     /** 4 个基础角色的权限映射（与 docs/04-权限.md §二 完全一致，共 49 条）。 */
     private void seedRolePermissions() {
-        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM role_permissions", Integer.class);
-        if (count != null && count > 0) {
-            log.info("[种子数据] 角色权限已存在（role_permissions={} 条），跳过", count);
-            return;
-        }
+        // 同上：逐条 INSERT IGNORE，避免被迁移脚本插入的部分数据"堵死"
         Map<String, List<String>> mapping = new LinkedHashMap<>();
         mapping.put("GUEST", List.of("auth:login"));
         mapping.put("RESIDENT", List.of(
@@ -280,7 +273,7 @@ public class DataSeeder implements CommandLineRunner {
         int total = 0;
         for (Map.Entry<String, List<String>> e : mapping.entrySet()) {
             for (String code : e.getValue()) {
-                jdbc.update("INSERT INTO role_permissions (role, permission_code) VALUES (?, ?)", e.getKey(), code);
+                jdbc.update("INSERT IGNORE INTO role_permissions (role, permission_code) VALUES (?, ?)", e.getKey(), code);
                 total++;
             }
         }

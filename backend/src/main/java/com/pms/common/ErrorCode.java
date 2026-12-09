@@ -10,6 +10,7 @@ public enum ErrorCode {
 
     SUCCESS(0, 200, "ok"),
 
+    PARAM_REQUIRED(1001, 400, "缺少必需参数"),
     PARAM_INVALID(40001, 400, "参数校验失败"),
     BODY_UNREADABLE(40002, 400, "请求体格式错误"),
 
@@ -22,6 +23,7 @@ public enum ErrorCode {
 
     NOT_FOUND(40401, 404, "资源不存在"),
 
+    ILLEGAL_TRANSITION(2001, 409, "当前状态不允许该流转"),
     STATE_CONFLICT(40901, 409, "当前状态不允许该操作"),
     DUPLICATE_SUBMIT(40902, 409, "请勿重复提交"),
 
