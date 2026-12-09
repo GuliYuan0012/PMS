@@ -9,6 +9,7 @@ import java.util.Map;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,6 +31,14 @@ public class RankingConfigController {
     @PreAuthorize("hasAuthority('ranking:read') or hasAuthority('ranking:config')")
     public ApiResponse<Map<String, String>> list() {
         return ApiResponse.ok(service.list());
+    }
+
+    /** 手动触发全量重算（运维/演示用）。 */
+    @PostMapping("/recalculate")
+    @PreAuthorize("hasAuthority('ranking:config')")
+    public ApiResponse<Map<String, Object>> recalculate() {
+        service.recalculateAll();
+        return ApiResponse.ok(Map.of("triggered", true));
     }
 
     /** 仅超管可改。 */

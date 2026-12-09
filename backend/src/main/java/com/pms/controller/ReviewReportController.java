@@ -41,7 +41,7 @@ public class ReviewReportController {
     }
 
     @PatchMapping("/api/admin/reports/{id}")
-    @PreAuthorize("hasAuthority('review:read')")
+    @PreAuthorize("hasAuthority('review:moderate')")
     public ApiResponse<Map<String, Object>> adjudicate(@PathVariable Long id,
                                                        @Valid @RequestBody AdjudicateRequest request,
                                                        @AuthenticationPrincipal UserPrincipal principal) {

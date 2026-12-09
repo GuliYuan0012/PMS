@@ -27,6 +27,11 @@ public class RankingConfigService {
         this.scoreService = scoreService;
     }
 
+    /** 手动触发全量重算（运维/演示用）。 */
+    public void recalculateAll() {
+        scoreService.recalculateAll();
+    }
+
     public Map<String, String> list() {
         Map<String, String> map = new LinkedHashMap<>();
         jdbc.query("SELECT config_key, config_value FROM ranking_config ORDER BY config_key",
