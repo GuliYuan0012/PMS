@@ -78,7 +78,7 @@ const routes = [
   {
     path: '/admin/permissions',
     name: 'admin-permissions',
-    component: () => import('@/views/PlaceholderView.vue'),
+    component: () => import('@/views/AdminPermissionsView.vue'),
     meta: { title: '权限配置', requiresAuth: true, roles: ['ADMIN'] }
   },
   {
