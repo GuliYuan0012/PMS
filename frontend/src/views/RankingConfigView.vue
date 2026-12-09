@@ -49,6 +49,10 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <div class="page-head">
+      <h2 class="page-title">排名配置</h2>
+      <p class="page-subtitle">调整五维权重，合计需为 100%</p>
+    </div>
     <el-alert
       type="info"
       :closable="false"

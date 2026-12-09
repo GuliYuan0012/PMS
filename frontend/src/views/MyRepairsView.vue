@@ -54,6 +54,10 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <div class="page-head">
+      <h2 class="page-title">我的报修</h2>
+      <p class="page-subtitle">提交报修并跟踪处理进度</p>
+    </div>
     <div class="toolbar">
       <el-button type="primary" @click="dialog = true">新建报修</el-button>
       <el-button @click="load">刷新</el-button>

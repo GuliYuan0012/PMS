@@ -1,0 +1,86 @@
+/* ============================================================
+   全局主题：颜色令牌 + Element Plus 覆盖
+   ============================================================ */
+:root {
+  --pms-primary: #2f6bff;
+  --pms-primary-dark: #1d4ed8;
+  --pms-accent: #7c3aed;
+  --pms-bg: #f4f7fb;
+  --pms-card: #ffffff;
+  --pms-text: #1f2937;
+  --pms-muted: #6b7280;
+  --pms-border: #e5e9f2;
+  --pms-radius: 14px;
+  --pms-shadow: 0 6px 24px rgba(31, 45, 80, 0.08);
+  --pms-shadow-hover: 0 12px 32px rgba(31, 45, 80, 0.14);
+
+  /* Element Plus 主色 */
+  --el-color-primary: #2f6bff;
+  --el-color-primary-light-3: #6b93ff;
+  --el-color-primary-light-5: #9db6ff;
+  --el-color-primary-light-7: #cfdcff;
+  --el-color-primary-light-9: #eaf0ff;
+  --el-border-radius-base: 10px;
+}
+
+body {
+  margin: 0;
+  font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif;
+  color: var(--pms-text);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #e8efff 0%, transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, #f3e9ff 0%, transparent 55%),
+    var(--pms-bg);
+  background-attachment: fixed;
+}
+
+/* 卡片统一圆角与阴影 */
+.el-card {
+  border-radius: var(--pms-radius) !important;
+  border: 1px solid var(--pms-border) !important;
+  box-shadow: var(--pms-shadow) !important;
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+.el-card.is-hover-shadow:hover {
+  box-shadow: var(--pms-shadow-hover) !important;
+  transform: translateY(-2px);
+}
+
+/* 表格更清爽 */
+.el-table {
+  border-radius: 12px;
+  overflow: hidden;
+}
+.el-table th.el-table__cell {
+  background: #f7f9ff !important;
+  color: #374151;
+  font-weight: 600;
+}
+
+/* 按钮圆角 */
+.el-button {
+  border-radius: 10px;
+}
+
+/* 标签稍圆润 */
+.el-tag {
+  border-radius: 999px;
+}
+
+/* 页面标题 */
+.page-title {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.page-subtitle {
+  margin: 0 0 20px;
+  color: var(--pms-muted);
+  font-size: 13px;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }

@@ -92,38 +92,71 @@ function handleLogout() {
   align-items: center;
   gap: 24px;
   padding: 0 24px;
-  height: 56px;
-  background: #fff;
-  border-bottom: 1px solid #e4e7ed;
+  height: 62px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--pms-border);
+  position: sticky;
+  top: 0;
+  z-index: 100;
 }
 .brand {
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   white-space: nowrap;
+  letter-spacing: 0.5px;
+}
+.brand::before {
+  content: "P";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--pms-primary), var(--pms-accent));
+  box-shadow: 0 4px 12px rgba(47, 107, 255, 0.35);
 }
 .app-tag {
-  padding: 1px 6px;
-  font-size: 12px;
-  color: #409eff;
-  background: #ecf5ff;
-  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pms-primary);
+  background: #eaf0ff;
+  border-radius: 999px;
+  letter-spacing: 1px;
 }
 .menu {
   flex: 1;
-  border-bottom: none;
+  border-bottom: none !important;
+  background: transparent;
+}
+.menu :deep(.el-menu-item) {
+  height: 62px;
+  border-radius: 10px;
+  margin: 0 2px;
+  font-size: 14px;
+}
+.menu :deep(.el-menu-item.is-active) {
+  color: var(--pms-primary);
+  background: #eef3ff;
+  font-weight: 600;
 }
 .right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   white-space: nowrap;
 }
 .user {
-  color: #606266;
+  color: var(--pms-muted);
   font-size: 14px;
 }
 </style>

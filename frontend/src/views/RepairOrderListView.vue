@@ -39,6 +39,10 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <div class="page-head">
+      <h2 class="page-title">工单列表</h2>
+      <p class="page-subtitle">综合排序综合卖家信用与最新进度</p>
+    </div>
     <div class="toolbar">
       <el-radio-group v-model="sort" size="default">
         <el-radio-button label="comprehensive">综合排序</el-radio-button>

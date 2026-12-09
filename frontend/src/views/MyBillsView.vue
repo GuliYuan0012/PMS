@@ -36,6 +36,10 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <div class="page-head">
+      <h2 class="page-title">我的账单</h2>
+      <p class="page-subtitle">查看并缴纳本房屋的物业费</p>
+    </div>
     <div class="toolbar">
       <el-radio-group v-model="filter">
         <el-radio-button label="">全部</el-radio-button>
