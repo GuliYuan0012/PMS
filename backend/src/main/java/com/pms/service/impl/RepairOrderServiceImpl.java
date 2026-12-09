@@ -224,6 +224,21 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         return toResponse(load(id));
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public RepairOrderResponse cancel(Long id) {
+        RepairOrder order = load(id);
+        ownershipChecker.assertOwner(order.getCreatorId());
+        String from = order.getStatus();
+        String to = statusMachine.next(from, OrderStatusMachine.CANCEL);
+        int affected = orderRepository.transitStatus(id, from, to, order.getAssigneeId());
+        if (affected == 0) {
+            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
+        }
+        writeLog(id, OrderStatusMachine.CANCEL, from, to, ownershipChecker.currentUserId(), "住户撤销");
+        return toResponse(load(id));
+    }
+
     // ---------------- 排序与展示辅助 ----------------
 
     /** 综合排序：0.6 × 卖家分数/100 + 0.4 × 1/(1+天数/7)。 */

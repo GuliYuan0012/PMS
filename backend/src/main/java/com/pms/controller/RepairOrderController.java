@@ -41,6 +41,13 @@ public class RepairOrderController {
         return ApiResponse.ok(service.update(id, request));
     }
 
+    /** 报修人撤销工单。 */
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAuthority('order:submit')")
+    public ApiResponse<RepairOrderResponse> cancel(@PathVariable Long id) {
+        return ApiResponse.ok(service.cancel(id));
+    }
+
     @GetMapping
     @PreAuthorize("hasAuthority('order:read')")
     public ApiResponse<PageResult<RepairOrderResponse>> list(
