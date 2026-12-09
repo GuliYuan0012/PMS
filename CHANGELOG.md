@@ -5,6 +5,55 @@
 
 ## [Unreleased]
 
+### Added
+
+- 审计日志 `AuditLogService`（工单通过/驳回、支付确认/驳回）
+- `POST /api/admin/ranking-config/recalculate` 手动触发全量重算
+
+### Fixed
+
+- 举报裁定权限收紧为 `review:moderate`（`V10__review_moderate.sql`），仅超管可裁定
+
+### Changed
+
+- `docs/06-测试报告.md` 更新为 100 个用例全绿（覆盖率 service 76.7%）
+
+## [1.0.0] - 2026-12-09
+
+### Added
+
+- 三阶段 Dockerfile（node:20-slim → maven:3.9-eclipse-temurin-21 → eclipse-temurin:21-jre）
+- `docker-compose.yml`：MySQL 8.0（健康检查、utf8mb4、数据卷）+ 应用（依赖健康后启动、8080、上传/日志卷）
+- `docs/07-部署.md`（Ubuntu 新手部署指南）、`docs/09-目录说明.md`
+- `scripts/backup.sh`：数据库与上传目录备份，保留 7 天
+- `scripts/seed-demo.sh`：演示数据（评价 + 触发评分重算）
+
+### Fixed
+
+- 缴费接口 IDOR：`createIntent` 增加房屋归属校验
+- 测试库端口被 `.env` 的 `DB_PORT` 带偏（固定 3306）
+- SPA 兜底改用 Filter，并在 `SecurityConfig` 放行非 `/api` 的 GET 前端路由
+
+### Changed
+
+- 配置全部外部化：端口、MySQL、JWT、上传目录均走环境变量
+- `.env.example` 重写，每项带中文注释
+
+## [0.8.0] - 2026-12-09
+
+### Added
+
+- 登录失败锁定：连续 5 次失败锁 10 分钟（`V9__login_lock.sql`）
+- 安全响应头：`X-Content-Type-Options`、`X-Frame-Options`、`X-XSS-Protection`、HSTS、CSP
+- 请求体限制：非 multipart 请求 > 100KB 返回 413 / `40002`
+- `RequestIdFilter` + MDC，日志格式打印 `requestId`
+- `docs/06-测试报告.md`
+
+### Changed
+
+- `SecurityConfig` 增加安全头配置
+
+
 ## [0.7.0] - 2026-12-09
 
 ### Added
