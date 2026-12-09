@@ -11,6 +11,7 @@ import com.pms.repository.RepairOrderRepository;
 import com.pms.repository.RepairReviewRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.OrderStatusMachine;
+import com.pms.service.SellerScoreService;
 import com.pms.service.ReviewService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -26,13 +27,16 @@ public class ReviewServiceImpl implements ReviewService {
     private final RepairReviewRepository reviewRepository;
     private final RepairOrderRepository orderRepository;
     private final OwnershipChecker ownershipChecker;
+    private final SellerScoreService sellerScoreService;
 
     public ReviewServiceImpl(RepairReviewRepository reviewRepository,
                              RepairOrderRepository orderRepository,
-                             OwnershipChecker ownershipChecker) {
+                             OwnershipChecker ownershipChecker,
+                             SellerScoreService sellerScoreService) {
         this.reviewRepository = reviewRepository;
         this.orderRepository = orderRepository;
         this.ownershipChecker = ownershipChecker;
+        this.sellerScoreService = sellerScoreService;
     }
 
     @Override
@@ -65,7 +69,10 @@ public class ReviewServiceImpl implements ReviewService {
         review.setRating(request.rating());
         review.setContent(request.content());
         try {
-            return ReviewResponse.of(reviewRepository.saveAndFlush(review));
+            ReviewResponse response = ReviewResponse.of(reviewRepository.saveAndFlush(review));
+            // 触发卖家评分重算（同一事务内，flush 后可见新评价）
+            sellerScoreService.recalculate(review.getWorkerId(), "评价提交");
+            return response;
         } catch (DataIntegrityViolationException ex) {
             // uk_review_order 兜底：并发提交时仍只允许一条
             throw new BizException(ErrorCode.STATE_CONFLICT, "该工单已评价过");

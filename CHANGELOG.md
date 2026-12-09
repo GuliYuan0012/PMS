@@ -5,6 +5,27 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-09
+
+### Added
+
+- 卖家评分：`SellerStatsService`（防刷汇总）、`SellerScoreCalculator`（五维纯函数）、`SellerScoreService`（重算 + 每日 3 点定时任务）
+- 排名配置管理：`GET/PUT /api/admin/ranking-config`，五维权重校验、`audit_logs` 留痕、保存后全量重算
+- 信用查询：`GET /api/me/score`（总分 + 五维度 + 改进建议）
+- 评价举报最小版：提交举报、管理员标记成立/不成立，成立即触发重算
+- 工单列表综合排序（`comprehensive` / `latest` / `price_asc`），DTO 只返回等级不返回分数
+- Vue：工单列表页（等级徽章）、我的信用页（进度条）、排名配置页（滑块）
+
+### Changed
+
+- 评分公式升级为五维加权（`V8`），锚点更新：新卖家 36.0 / 活跃卖家 89.2
+- 数据库迁移 `V5`~`V8`：卖家排名表、评价举报表、排序权重、排名权限点
+
+### Added（文档）
+
+- `docs/08-卖家排名.md`、`skills/api-testing`、`skills/api-development`
+
+
 ### Added
 
 - 项目目录骨架：`docs/`、`skills/`、`prompts/`、`frontend/`、`backend/`
