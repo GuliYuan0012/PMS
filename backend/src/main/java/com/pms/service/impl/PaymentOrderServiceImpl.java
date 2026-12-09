@@ -8,8 +8,10 @@ import com.pms.entity.Bill;
 import com.pms.entity.Payment;
 import com.pms.repository.BillRepository;
 import com.pms.repository.PaymentRepository;
+import com.pms.repository.ResidentRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.PaymentOrderService;
+import com.pms.service.AuditLogService;
 import com.pms.service.PaymentStatusMachine;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -37,15 +39,21 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     private final BillRepository billRepository;
     private final PaymentStatusMachine statusMachine;
     private final OwnershipChecker ownershipChecker;
+    private final ResidentRepository residentRepository;
+    private final AuditLogService auditLogService;
 
     public PaymentOrderServiceImpl(PaymentRepository paymentRepository,
                                    BillRepository billRepository,
                                    PaymentStatusMachine statusMachine,
-                                   OwnershipChecker ownershipChecker) {
+                                   OwnershipChecker ownershipChecker,
+                                   ResidentRepository residentRepository,
+                                   AuditLogService auditLogService) {
         this.paymentRepository = paymentRepository;
         this.billRepository = billRepository;
         this.statusMachine = statusMachine;
         this.ownershipChecker = ownershipChecker;
+        this.residentRepository = residentRepository;
+        this.auditLogService = auditLogService;
     }
 
     @Override
@@ -58,6 +66,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         }
         Bill bill = billRepository.findById(billId)
                 .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND, "账单不存在"));
+        // 数据权限：只能为自己名下的房屋缴费（防 IDOR：枚举 billId 读取他人账单）
+        if (residentRepository.findByHouseIdAndUserIdAndStatus(bill.getHouseId(), buyerId, "ACTIVE").isEmpty()) {
+            throw new BizException(ErrorCode.FORBIDDEN, "无权为该房屋缴费");
+        }
         if (!PAYABLE_BILL_STATUS.contains(bill.getStatus())) {
             // 对应"商品不是 on_sale 不能下单"
             throw new BizException(ErrorCode.BUSINESS_RULE, "账单当前状态不可支付：" + bill.getStatus());
@@ -112,6 +124,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             }
         }
         log.info("订单确认: id={}, billId={}, 取消其他 {} 笔", id, bill.getId(), others.size());
+        auditLogService.record(ownershipChecker.currentUserId(), "PAYMENT_CONFIRM", "payment:" + id, "账单 " + bill.getId());
         return PaymentResponse.of(payment);
     }
 
@@ -125,6 +138,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         String to = statusMachine.next(payment.getStatus(), PaymentStatusMachine.REJECT);
         payment.setStatus(to);
         payment.setRemark(reason);
+        auditLogService.record(ownershipChecker.currentUserId(), "PAYMENT_REJECT", "payment:" + id, reason);
         return PaymentResponse.of(paymentRepository.save(payment));
     }
 

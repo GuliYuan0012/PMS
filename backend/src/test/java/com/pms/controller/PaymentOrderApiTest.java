@@ -49,6 +49,9 @@ class PaymentOrderApiTest {
     private String buyerA;
     private String buyerB;
     private String staff;
+
+    /** 房屋 2 的业主，用于越权测试。 */
+    private String buyerC;
     private long billId;
 
     @BeforeEach
@@ -56,10 +59,25 @@ class PaymentOrderApiTest {
         buyerA = "Bearer " + tokenProvider.createToken(new UserPrincipal(BUYER_A, "5000001", "RESIDENT", null));
         buyerB = "Bearer " + tokenProvider.createToken(new UserPrincipal(BUYER_B, "5000002", "RESIDENT", null));
         staff = "Bearer " + tokenProvider.createToken(new UserPrincipal(STAFF_ID, "6000001", "STAFF", "FINANCE"));
+        buyerC = "Bearer " + tokenProvider.createToken(new UserPrincipal(503L, "5000003", "RESIDENT", null));
         seedPermissions();
+        seedProperties();
         billId = insertBill("PENDING");
     }
 
+    /** 房屋 1：501 是业主、502 是家庭成员；房屋 2 属于 503（用于越权测试）。 */
+    private void seedProperties() {
+        jdbc.update("INSERT IGNORE INTO house (id, building_no, unit_no, room_no, area, status) "
+                + "VALUES (1,'8','1','101',?,'NORMAL')", new java.math.BigDecimal("100.00"));
+        jdbc.update("INSERT IGNORE INTO house (id, building_no, unit_no, room_no, area, status) "
+                + "VALUES (2,'8','1','102',?,'NORMAL')", new java.math.BigDecimal("100.00"));
+        jdbc.update("INSERT IGNORE INTO resident (house_id, user_id, role, status, start_date) "
+                + "VALUES (1, 501, 'OWNER', 'ACTIVE', '2025-01-01')");
+        jdbc.update("INSERT IGNORE INTO resident (house_id, user_id, role, status, start_date) "
+                + "VALUES (1, 502, 'FAMILY', 'ACTIVE', '2025-01-01')");
+        jdbc.update("INSERT IGNORE INTO resident (house_id, user_id, role, status, start_date) "
+                + "VALUES (2, 503, 'OWNER', 'ACTIVE', '2025-01-01')");
+    }
     private void seedPermissions() {
         insertPerm("RESIDENT", "bill:pay");
         insertPerm("RESIDENT", "bill:read");
@@ -95,6 +113,24 @@ class PaymentOrderApiTest {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.status").value("PENDING"))
                 .andExpect(jsonPath("$.data.amountFen").value(10000));
+    }
+
+    @Test
+    @DisplayName("发起意向：本人房屋账单返回 200")
+    void create_ownHouseOk() throws Exception {
+        mockMvc.perform(post("/api/bills/" + billId + "/payments").header("Authorization", buyerA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+    }
+
+    @Test
+    @DisplayName("发起意向：他人房屋账单返回 403 / 1003（IDOR 已堵）")
+    void create_otherHouseForbidden() throws Exception {
+        // buyerC 是房屋 2 的业主，账单属于房屋 1
+        mockMvc.perform(post("/api/bills/" + billId + "/payments").header("Authorization", buyerC))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(1003))
+                .andExpect(jsonPath("$.data").doesNotExist());
     }
 
     @Test
