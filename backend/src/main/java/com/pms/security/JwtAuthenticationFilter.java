@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import com.pms.repository.SysUserRepository;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -28,11 +29,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider tokenProvider;
     private final RolePermissionRepository permissionRepository;
+    private final SysUserRepository userRepository;
 
     public JwtAuthenticationFilter(JwtTokenProvider tokenProvider,
-                                   RolePermissionRepository permissionRepository) {
+                                   RolePermissionRepository permissionRepository,
+                                   SysUserRepository userRepository) {
         this.tokenProvider = tokenProvider;
         this.permissionRepository = permissionRepository;
+        this.userRepository = userRepository;
     }
 
     @Override
@@ -43,6 +47,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(PREFIX.length()).trim();
             UserPrincipal principal = tokenProvider.parse(token);
             if (principal != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                // 账号被禁用/锁定后旧令牌立即失效，否则最长还能用 2 小时
+                boolean active = userRepository.findById(principal.userId())
+                        .map(u -> "ACTIVE".equals(u.getStatus()))
+                        .orElse(false);
+                if (!active) {
+                    filterChain.doFilter(request, response);
+                    return;
+                }
                 List<SimpleGrantedAuthority> authorities = permissionRepository
                         .findCodesByRole(principal.role())
                         .stream()
