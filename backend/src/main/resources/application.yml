@@ -1,4 +1,4 @@
-spring:
+﻿spring:
   application:
     name: pms-backend
   profiles:
@@ -36,6 +36,13 @@ server:
     include-exception: false
 
 app:
+  security:
+    login:
+      max-failures: 5
+      lock-minutes: 10
+      lock-enabled: true
+  request:
+    max-body-bytes: 102400
   upload-dir: ${APP_UPLOAD_DIR:./uploads}
   jwt:
     # 仅 dev 兜底；test/prod 必须通过环境变量注入

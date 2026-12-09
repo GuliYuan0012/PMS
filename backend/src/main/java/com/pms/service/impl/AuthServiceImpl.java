@@ -39,6 +39,10 @@ public class AuthServiceImpl implements AuthService {
     /** 统一失败文案，防止账号枚举。 */
     private static final String LOGIN_FAILED = "学号或密码错误";
 
+    /** 连续失败上限与锁定时长（分钟）。 */
+    private static final int MAX_FAILURES = 5;
+    private static final int LOCK_MINUTES = 10;
+
     private final SysUserRepository userRepository;
     private final RolePermissionRepository permissionRepository;
     private final PasswordEncoder passwordEncoder;
@@ -76,19 +80,41 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(rollbackFor = Exception.class)
     public LoginResponse login(LoginRequest request) {
         SysUser user = userRepository.findByPhone(request.phone())
                 .orElseThrow(() -> new BizException(ErrorCode.UNAUTHORIZED, LOGIN_FAILED));
 
+        // 锁定期内直接拒绝（连续失败 5 次，锁定 10 分钟）
+        if (user.getLockedUntil() != null
+                && user.getLockedUntil().isAfter(java.time.LocalDateTime.now())) {
+            log.warn("登录被拒（账号锁定中）: phone={}", request.phone());
+            throw new BizException(ErrorCode.ACCOUNT_DISABLED, "账号已锁定，请 10 分钟后再试");
+        }
+
         // 账号不存在与密码错误返回同一句，避免被用来探测账号
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
-            log.warn("登录失败（密码错误）: phone={}", request.phone());
+            int failed = (user.getFailedAttempts() == null ? 0 : user.getFailedAttempts()) + 1;
+            if (failed >= MAX_FAILURES) {
+                user.setFailedAttempts(0);
+                user.setLockedUntil(java.time.LocalDateTime.now().plusMinutes(LOCK_MINUTES));
+                log.warn("登录失败达上限，锁定账号: phone={}", request.phone());
+            } else {
+                user.setFailedAttempts(failed);
+                log.warn("登录失败（密码错误）: phone={}, 已失败 {} 次", request.phone(), failed);
+            }
+            userRepository.save(user);
             throw new BizException(ErrorCode.UNAUTHORIZED, LOGIN_FAILED);
         }
         if (!"ACTIVE".equals(user.getStatus())) {
             log.warn("登录被拒（账号状态={}）: phone={}", user.getStatus(), request.phone());
             throw new BizException(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用，请联系管理员");
+        }
+
+        // 登录成功清零失败计数
+        if (user.getFailedAttempts() != null && user.getFailedAttempts() > 0) {
+            user.setFailedAttempts(0);
+            userRepository.save(user);
         }
 
         UserPrincipal principal = new UserPrincipal(
