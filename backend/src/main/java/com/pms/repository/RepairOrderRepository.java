@@ -52,4 +52,17 @@ public interface RepairOrderRepository extends JpaRepository<RepairOrder, Long> 
                       @Param("fromStatus") String fromStatus,
                       @Param("toStatus") String toStatus,
                       @Param("assigneeId") Long assigneeId);
-}
+
+    /** 综合/材料费排序需要取出集合后在内存计算排名。 */
+    @Query("""
+            select o from RepairOrder o
+            where o.creatorId = :creatorId
+              and o.status in :statuses
+              and (:category is null or o.category = :category)
+              and (:keyword is null or o.description like concat('%', :keyword, '%'))
+            order by o.createdAt desc
+            """)
+    List<RepairOrder> searchAllByCreator(@Param("creatorId") Long creatorId,
+                                         @Param("statuses") List<String> statuses,
+                                         @Param("category") String category,
+                                         @Param("keyword") String keyword);}

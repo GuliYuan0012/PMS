@@ -20,7 +20,18 @@ const routes = [
     component: () => import('@/views/RegisterView.vue'),
     meta: { title: '注册', guestOnly: true }
   },
-  // ===== 住户侧 =====
+  {
+    path: '/orders',
+    name: 'orders',
+    component: () => import('@/views/RepairOrderListView.vue'),
+    meta: { title: '工单列表', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
+  },
+  {
+    path: '/me/credit',
+    name: 'my-credit',
+    component: () => import('@/views/MyCreditView.vue'),
+    meta: { title: '我的信用', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
+  },  // ===== 住户侧 =====
   {
     path: '/my/bills',
     name: 'my-bills',
@@ -46,7 +57,12 @@ const routes = [
     component: () => import('@/views/PlaceholderView.vue'),
     meta: { title: '费用管理', requiresAuth: true, roles: ['STAFF'] }
   },
-  // ===== 系统管理员 =====
+  {
+    path: '/admin/ranking-config',
+    name: 'ranking-config',
+    component: () => import('@/views/RankingConfigView.vue'),
+    meta: { title: '排名配置', requiresAuth: true, roles: ['ADMIN'] }
+  },  // ===== 系统管理员 =====
   {
     path: '/admin/users',
     name: 'admin-users',

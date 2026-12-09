@@ -17,11 +17,14 @@ import com.pms.repository.SysUserRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.OrderStatusMachine;
 import com.pms.service.RepairOrderService;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import java.util.Map;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,11 +34,18 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 工单业务实现。
  *
- * <p>状态变更一律经 {@link OrderStatusMachine#next} 校验，并写 {@code repair_order_log} 留痕；
- * 住户侧查询在 SQL 层就按 {@code creator_id} 过滤，避免越权读取。
+ * <p>列表支持三种排序：
+ * <ul>
+ *   <li>{@code comprehensive}（默认）：0.6 × 卖家分数/100 + 0.4 × 1/(1+发布天数/7)</li>
+ *   <li>{@code latest}：按创建时间倒序</li>
+ *   <li>{@code price_asc}：按材料费合计升序（工单无标价，用材料费近似）</li>
+ * </ul>
  */
 @Service
 public class RepairOrderServiceImpl implements RepairOrderService {
+
+    private static final List<String> ALLOWED_SORT = List.of("comprehensive", "latest", "price_asc");
+    private static final int MAX_SCAN = 1000;
 
     private final RepairOrderRepository orderRepository;
     private final RepairOrderLogRepository logRepository;
@@ -44,6 +54,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     private final SysUserRepository userRepository;
     private final OrderStatusMachine statusMachine;
     private final OwnershipChecker ownershipChecker;
+    private final JdbcTemplate jdbc;
 
     public RepairOrderServiceImpl(RepairOrderRepository orderRepository,
                                   RepairOrderLogRepository logRepository,
@@ -51,7 +62,8 @@ public class RepairOrderServiceImpl implements RepairOrderService {
                                   HouseRepository houseRepository,
                                   SysUserRepository userRepository,
                                   OrderStatusMachine statusMachine,
-                                  OwnershipChecker ownershipChecker) {
+                                  OwnershipChecker ownershipChecker,
+                                  JdbcTemplate jdbc) {
         this.orderRepository = orderRepository;
         this.logRepository = logRepository;
         this.residentRepository = residentRepository;
@@ -59,13 +71,13 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         this.userRepository = userRepository;
         this.statusMachine = statusMachine;
         this.ownershipChecker = ownershipChecker;
+        this.jdbc = jdbc;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public RepairOrderResponse create(CreateRepairOrderRequest request) {
         Long userId = ownershipChecker.currentUserId();
-        // 数据权限：只能为"自己名下的房屋"报修
         if (!houseRepository.existsById(request.houseId())) {
             throw new BizException(ErrorCode.NOT_FOUND, "房屋不存在");
         }
@@ -83,7 +95,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         order.setStatus(OrderStatusMachine.PENDING);
         RepairOrder saved = orderRepository.save(order);
         writeLog(saved.getId(), OrderStatusMachine.SUBMIT, null, OrderStatusMachine.PENDING, userId, "提交报修");
-        return RepairOrderResponse.of(saved);
+        return toResponse(saved);
     }
 
     @Override
@@ -99,7 +111,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         if (request.urgency() != null) {
             order.setUrgency(request.urgency());
         }
-        return RepairOrderResponse.of(orderRepository.save(order));
+        return toResponse(orderRepository.save(order));
     }
 
     @Override
@@ -107,34 +119,63 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     public RepairOrderResponse detail(Long id) {
         RepairOrder order = load(id);
         boolean isCreator = order.getCreatorId().equals(ownershipChecker.currentUserId());
-        // 创建人可看；具备工单池/派单权限的物业员工也可看
         if (!isCreator && !hasAnyAuthority("order:pool", "order:assign", "order:log")) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权查看该工单");
         }
-        return RepairOrderResponse.of(order);
+        return toResponse(order);
     }
 
     @Override
     @Transactional(readOnly = true)
     public PageResult<RepairOrderResponse> list(int page, int pageSize, String category, String keyword, String sort) {
-        if (sort != null && !sort.isBlank() && !"latest".equalsIgnoreCase(sort)) {
-            // 目前只实现"最新发布"排序，其他值显式拒绝，避免前端误以为生效
+        String mode = (sort == null || sort.isBlank()) ? "comprehensive" : sort.toLowerCase();
+        if (!ALLOWED_SORT.contains(mode)) {
             throw new BizException(ErrorCode.BUSINESS_RULE, "暂不支持该排序方式");
         }
-        Pageable pageable = pageable(page, pageSize);
-        Page<RepairOrder> result = orderRepository.searchByCreator(
-                ownershipChecker.currentUserId(),
-                statusMachine.activeStatuses(), blankToNull(category), blankToNull(keyword), pageable);
-        return PageResult.of(result, RepairOrderResponse::of);
+
+        List<RepairOrder> all = orderRepository.searchAllByCreator(
+                ownershipChecker.currentUserId(), statusMachine.activeStatuses(),
+                blankToNull(category), blankToNull(keyword));
+        if (all.size() > MAX_SCAN) {
+            all = all.subList(0, MAX_SCAN);
+        }
+
+        Map<Long, String> levels = sellerLevels(all);
+        Map<Long, Long> fees = materialFees(all);
+        LocalDateTime now = LocalDateTime.now();
+        Map<String, Double> rankCfg = rankConfig();
+
+        Comparator<RepairOrder> comparator = switch (mode) {
+            case "latest" -> Comparator.comparing(RepairOrder::getCreatedAt,
+                    Comparator.nullsLast(Comparator.reverseOrder()));
+            case "price_asc" -> Comparator.comparingLong(o -> fees.getOrDefault(o.getId(), 0L));
+            default -> Comparator.comparingDouble((RepairOrder o) -> comprehensiveScore(o, levels, rankCfg, now))
+                    .reversed();
+        };
+        List<RepairOrder> sorted = new ArrayList<>(all);
+        sorted.sort(comparator);
+
+        int p = Math.max(page, 1);
+        int size = Math.min(Math.max(pageSize, 1), 50);
+        int from = Math.min((p - 1) * size, sorted.size());
+        int to = Math.min(from + size, sorted.size());
+        List<RepairOrderResponse> content = sorted.subList(from, to).stream()
+                .map(o -> toResponse(o, levels.get(o.getAssigneeId()), fees.getOrDefault(o.getId(), 0L)))
+                .toList();
+
+        int totalPages = (int) Math.ceil((double) sorted.size() / size);
+        return new PageResult<>(content, sorted.size(), p, size, totalPages);
     }
 
     @Override
     @Transactional(readOnly = true)
     public PageResult<RepairOrderResponse> adminList(int page, int pageSize, String status, String category, String keyword) {
         String target = (status == null || status.isBlank()) ? OrderStatusMachine.PENDING : status;
-        Page<RepairOrder> result = orderRepository.search(List.of(target), blankToNull(category),
+        var result = orderRepository.search(List.of(target), blankToNull(category),
                 blankToNull(keyword), pageable(page, pageSize));
-        return PageResult.of(result, RepairOrderResponse::of);
+        Map<Long, String> levels = sellerLevels(result.getContent());
+        Map<Long, Long> fees = materialFees(result.getContent());
+        return PageResult.of(result, o -> toResponse(o, levels.get(o.getAssigneeId()), fees.getOrDefault(o.getId(), 0L)));
     }
 
     @Override
@@ -146,20 +187,18 @@ public class RepairOrderServiceImpl implements RepairOrderService {
 
         Long operator = ownershipChecker.currentUserId();
         Long targetAssignee = assigneeId == null ? operator : assigneeId;
-        // 只能派给物业员工，防止派给住户或不存在的账号
         SysUser assignee = userRepository.findById(targetAssignee)
                 .orElseThrow(() -> new BizException(ErrorCode.BUSINESS_RULE, "指派的维修工不存在"));
         if (!"STAFF".equals(assignee.getUserType())) {
             throw new BizException(ErrorCode.BUSINESS_RULE, "只能指派给物业员工");
         }
 
-        // 条件更新：只有仍处于 from 状态才会成功，防止并发重复流转
         int affected = orderRepository.transitStatus(id, from, to, targetAssignee);
         if (affected == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
         writeLog(id, OrderStatusMachine.ASSIGN, from, to, operator, "审核通过，派单");
-        return RepairOrderResponse.of(load(id));
+        return toResponse(load(id));
     }
 
     @Override
@@ -176,7 +215,106 @@ public class RepairOrderServiceImpl implements RepairOrderService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
         writeLog(id, OrderStatusMachine.INVALIDATE, from, to, ownershipChecker.currentUserId(), "审核驳回：" + reason);
-        return RepairOrderResponse.of(load(id));
+        return toResponse(load(id));
+    }
+
+    // ---------------- 排序与展示辅助 ----------------
+
+    /** 综合排序：0.6 × 卖家分数/100 + 0.4 × 1/(1+天数/7)。 */
+    private double comprehensiveScore(RepairOrder order, Map<Long, String> levels,
+                                      Map<String, Double> cfg, LocalDateTime now) {
+        double wSeller = cfg.getOrDefault("rank.weight.seller", 0.6);
+        double wFresh = cfg.getOrDefault("rank.weight.freshness", 0.4);
+        double freshDays = cfg.getOrDefault("rank.fresh_days", 7.0);
+        double defaultScore = cfg.getOrDefault("rank.default_seller_score", 35.0);
+
+        double sellerScore = defaultScore;
+        Double actual = assigneeScore(order.getAssigneeId());
+        if (actual != null) {
+            sellerScore = actual;
+        }
+        double days = order.getCreatedAt() == null ? 0
+                : Math.max(0, Duration.between(order.getCreatedAt(), now).toDays());
+        double freshness = 1.0 / (1.0 + days / freshDays);
+        return wSeller * sellerScore / 100.0 + wFresh * freshness;
+    }
+
+    private Map<String, Double> rankConfig() {
+        Map<String, Double> cfg = new HashMap<>();
+        jdbc.query("SELECT config_key, config_value FROM ranking_config WHERE config_key LIKE 'rank.%'",
+                rs -> {
+                    try {
+                        cfg.put(rs.getString("config_key"), Double.parseDouble(rs.getString("config_value")));
+                    } catch (NumberFormatException ignored) {
+                        // 配置非法时用默认值
+                    }
+                });
+        return cfg;
+    }
+
+    private Double assigneeScore(Long assigneeId) {
+        if (assigneeId == null) {
+            return null;
+        }
+        List<Double> rows = jdbc.query(
+                "SELECT score FROM seller_scores WHERE user_id = ?",
+                (rs, i) -> rs.getDouble("score"), assigneeId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    /** 批量取卖家等级；无记录时返回 null（前端不显示徽章）。 */
+    private Map<Long, String> sellerLevels(List<RepairOrder> orders) {
+        Map<Long, String> map = new HashMap<>();
+        for (RepairOrder o : orders) {
+            Long assignee = o.getAssigneeId();
+            if (assignee != null && !map.containsKey(assignee)) {
+                List<String> levels = jdbc.query(
+                        "SELECT level FROM seller_scores WHERE user_id = ?",
+                        (rs, i) -> rs.getString("level"), assignee);
+                if (!levels.isEmpty()) {
+                    map.put(assignee, levels.get(0));
+                }
+            }
+        }
+        return map;
+    }
+
+    /** 批量取材料费合计（分）。 */
+    private Map<Long, Long> materialFees(List<RepairOrder> orders) {
+        Map<Long, Long> map = new HashMap<>();
+        if (orders.isEmpty()) {
+            return map;
+        }
+        for (RepairOrder o : orders) {
+            List<Long> sums = jdbc.query(
+                    "SELECT COALESCE(SUM(amount_fen),0) FROM repair_material WHERE order_id = ?",
+                    (rs, i) -> rs.getLong(1), o.getId());
+            map.put(o.getId(), sums.isEmpty() ? 0L : sums.get(0));
+        }
+        return map;
+    }
+
+    private RepairOrderResponse toResponse(RepairOrder order) {
+        return toResponse(order, sellerLevelOf(order.getAssigneeId()), materialFeeOf(order.getId()));
+    }
+
+    private RepairOrderResponse toResponse(RepairOrder order, String level, long fee) {
+        return RepairOrderResponse.of(order, level, fee);
+    }
+
+    private String sellerLevelOf(Long assigneeId) {
+        if (assigneeId == null) {
+            return null;
+        }
+        List<String> rows = jdbc.query("SELECT level FROM seller_scores WHERE user_id = ?",
+                (rs, i) -> rs.getString("level"), assigneeId);
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    private long materialFeeOf(Long orderId) {
+        List<Long> rows = jdbc.query("SELECT COALESCE(SUM(amount_fen),0) FROM repair_material WHERE order_id = ?",
+                (rs, i) -> rs.getLong(1), orderId);
+        return rows.isEmpty() ? 0L : rows.get(0);
     }
 
     private RepairOrder load(Long id) {
@@ -195,11 +333,12 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         logRepository.save(log);
     }
 
-    private Pageable pageable(int page, int pageSize) {
+    private org.springframework.data.domain.Pageable pageable(int page, int pageSize) {
         int p = page < 1 ? 1 : page;
         int size = pageSize < 1 ? 20 : Math.min(pageSize, 50);
-        // 目前只支持"最新发布"：按创建时间倒序
-        return PageRequest.of(p - 1, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        return org.springframework.data.domain.PageRequest.of(p - 1, size,
+                org.springframework.data.domain.Sort.by(
+                        org.springframework.data.domain.Sort.Direction.DESC, "createdAt"));
     }
 
     private String blankToNull(String value) {

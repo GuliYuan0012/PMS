@@ -11,6 +11,8 @@ const route = useRoute()
 const menus = computed(() => {
   if (auth.role === 'RESIDENT') {
     return [
+      { index: '/orders', label: '工单列表' },
+      { index: '/me/credit', label: '我的信用' },
       { index: '/my/bills', label: '我的账单' },
       { index: '/my/repairs', label: '我的报修' }
     ]
@@ -18,14 +20,17 @@ const menus = computed(() => {
   if (auth.role === 'STAFF') {
     return [
       { index: '/admin/orders', label: '工单管理' },
+      { index: '/me/credit', label: '我的信用' },
       { index: '/admin/bills', label: '费用管理' }
     ]
   }
   if (auth.role === 'ADMIN') {
     return [
       { index: '/admin/users', label: '用户管理' },
+      { index: '/me/credit', label: '我的信用' },
       { index: '/admin/houses', label: '基础数据' },
-      { index: '/admin/permissions', label: '权限配置' }
+      { index: '/admin/permissions', label: '权限配置' },
+      { index: '/admin/ranking-config', label: '排名配置' }
     ]
   }
   return []

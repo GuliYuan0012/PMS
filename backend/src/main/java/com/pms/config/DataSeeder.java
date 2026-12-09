@@ -65,6 +65,7 @@ public class DataSeeder implements CommandLineRunner {
         // 权限数据独立初始化：即使业务数据早已存在，V2 新增的权限表也要补齐
         seedPermissions();
         seedRolePermissions();
+        seedSellerProfiles();
 
         Integer existing = jdbc.queryForObject("SELECT COUNT(*) FROM sys_user", Integer.class);
         if (existing != null && existing > 0) {
@@ -278,5 +279,19 @@ public class DataSeeder implements CommandLineRunner {
             }
         }
         log.info("[种子数据] 写入角色权限映射 {} 条（GUEST/RESIDENT/STAFF/ADMIN）", total);
+    }
+
+    /**
+     * 卖家认证信息（幂等）：为物业员工补一条 seller_profiles。
+     * 用 INSERT IGNORE + uk_seller_profile_user 保证重复启动不报错、不覆盖已有认证结果。
+     */
+    private void seedSellerProfiles() {
+        int inserted = jdbc.update("""
+                INSERT IGNORE INTO seller_profiles (user_id, student_verified, contact_verified)
+                SELECT id, 1, 1 FROM sys_user WHERE user_type = 'STAFF'
+                """);
+        if (inserted > 0) {
+            log.info("[种子数据] 补充卖家认证信息 {} 条", inserted);
+        }
     }
 }
