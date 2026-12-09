@@ -66,7 +66,7 @@ const routes = [
   {
     path: '/admin/users',
     name: 'admin-users',
-    component: () => import('@/views/PlaceholderView.vue'),
+    component: () => import('@/views/AdminUsersView.vue'),
     meta: { title: '用户管理', requiresAuth: true, roles: ['ADMIN'] }
   },
   {
