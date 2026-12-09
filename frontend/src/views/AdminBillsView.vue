@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { paymentList, confirmPayment, rejectPayment } from '@/api/admin'
+import request from '@/api/request'
 
 const loading = ref(false)
 const list = ref([])
@@ -14,6 +15,30 @@ const current = ref(null)
 const reason = ref('')
 
 const statusType = { PENDING: 'warning', SUCCESS: '', COMPLETED: 'success', FAILED: 'danger', CANCELED: 'info' }
+
+const genDialog = ref(false)
+const feeItems = ref([])
+const genForm = reactive({ period: '', feeItemId: '' })
+
+async function openGenerate() {
+  genForm.period = new Date().toISOString().slice(0, 7)
+  genForm.feeItemId = ''
+  feeItems.value = await request.get('/admin/fee-items')
+  genDialog.value = true
+}
+
+async function doGenerate() {
+  if (!genForm.period || !genForm.feeItemId) {
+    ElMessage.warning('请选择账期与费用项')
+    return
+  }
+  const r = await request.post('/admin/bills/generate', {
+    period: genForm.period,
+    feeItemId: Number(genForm.feeItemId)
+  })
+  ElMessage.success(`出账完成：新增 ${r.inserted} 张，跳过 ${r.skipped} 张`)
+  genDialog.value = false
+}
 
 async function load() {
   loading.value = true
@@ -61,6 +86,7 @@ onMounted(load)
 
     <div class="toolbar">
       <el-tag type="info" effect="plain" round>共 {{ total }} 笔流水</el-tag>
+      <el-button type="primary" @click="openGenerate">批量出账</el-button>
       <el-button @click="load">刷新</el-button>
     </div>
 
@@ -97,6 +123,23 @@ onMounted(load)
       layout="prev, pager, next"
       @current-change="load"
     />
+
+    <el-dialog v-model="genDialog" title="批量出账" width="420px">
+      <el-form label-width="90px">
+        <el-form-item label="账期">
+          <el-input v-model="genForm.period" placeholder="YYYY-MM" />
+        </el-form-item>
+        <el-form-item label="费用项">
+          <el-select v-model="genForm.feeItemId" placeholder="选择费用项" style="width: 100%">
+            <el-option v-for="f in feeItems" :key="f.id" :label="`${f.name}（¥${(f.unit_price_fen / 100).toFixed(2)}）`" :value="f.id" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="genDialog = false">取消</el-button>
+        <el-button type="primary" @click="doGenerate">生成账单</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="dialog" title="驳回缴费" width="420px">
       <el-input v-model="reason" type="textarea" :rows="3" placeholder="请输入驳回理由" />
