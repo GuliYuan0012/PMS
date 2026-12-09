@@ -24,4 +24,7 @@ public interface RepairOrderService {
 
     /** 审核驳回：PENDING → CLOSED，理由必填。 */
     RepairOrderResponse reject(Long id, String reason);
+
+    /** 报修人撤销工单（仅待受理/已派单）。 */
+    RepairOrderResponse cancel(Long id);
 }

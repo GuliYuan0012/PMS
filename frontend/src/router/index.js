@@ -35,13 +35,13 @@ const routes = [
   {
     path: '/my/bills',
     name: 'my-bills',
-    component: () => import('@/views/PlaceholderView.vue'),
+    component: () => import('@/views/MyBillsView.vue'),
     meta: { title: '我的账单', requiresAuth: true, roles: ['RESIDENT'] }
   },
   {
     path: '/my/repairs',
     name: 'my-repairs',
-    component: () => import('@/views/PlaceholderView.vue'),
+    component: () => import('@/views/MyRepairsView.vue'),
     meta: { title: '我的报修', requiresAuth: true, roles: ['RESIDENT'] }
   },
   // ===== 物业员工 =====
