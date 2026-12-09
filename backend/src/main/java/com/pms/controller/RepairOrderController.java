@@ -53,7 +53,7 @@ public class RepairOrderController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('order:read')")
+    @PreAuthorize("hasAuthority('order:read') or hasAuthority('order:pool')")
     public ApiResponse<RepairOrderResponse> detail(@PathVariable Long id) {
         return ApiResponse.ok(service.detail(id));
     }

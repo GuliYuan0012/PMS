@@ -4,6 +4,7 @@ import com.pms.security.JwtAuthenticationFilter;
 import com.pms.security.RestAccessDeniedHandler;
 import com.pms.security.RestAuthenticationEntryPoint;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -51,7 +52,9 @@ public class SecurityConfig {
                                 "/api/health",
                                 "/api/auth/register",
                                 "/api/auth/login",
-                                "/api/payments/callback", "/uploads/**").permitAll()
+                                "/api/payments/callback",
+                                "/uploads/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/workers/*/reviews").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(authenticationEntryPoint)
