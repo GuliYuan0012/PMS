@@ -7,6 +7,18 @@
 
 ### Added
 
+- 「我的账单」模块：`GET /api/bills/my`（按状态过滤）、`GET /api/bills/{id}`（归属校验），前端账单页支持一键缴费
+- 「我的报修」模块：`POST /api/repair-orders/{id}/cancel`（住户撤销），前端报修页支持新建/撤销/等级徽章
+- 测试：`BillApiTest`（5 条）、`RepairCancelTest`（2 条），总数 100 → 107
+
+### Changed
+
+- `BillResponse` 可缴状态与库约束对齐（`PENDING`/`PARTIAL`/`OVERDUE`）
+- `docs/05-接口清单.md` 新增 §3.12 我的账单、§3.13 我的报修
+- `docs/03-数据库.md` 新增 §十一 迁移记录（V1~V10）
+
+### Added
+
 - 审计日志 `AuditLogService`（工单通过/驳回、支付确认/驳回）
 - `POST /api/admin/ranking-config/recalculate` 手动触发全量重算
 
