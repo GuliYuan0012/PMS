@@ -48,13 +48,13 @@ const routes = [
   {
     path: '/admin/orders',
     name: 'admin-orders',
-    component: () => import('@/views/PlaceholderView.vue'),
+    component: () => import('@/views/AdminOrdersView.vue'),
     meta: { title: '工单管理', requiresAuth: true, roles: ['STAFF'] }
   },
   {
     path: '/admin/bills',
     name: 'admin-bills',
-    component: () => import('@/views/PlaceholderView.vue'),
+    component: () => import('@/views/AdminBillsView.vue'),
     meta: { title: '费用管理', requiresAuth: true, roles: ['STAFF'] }
   },
   {

@@ -53,6 +53,8 @@ services:
       APP_UPLOAD_DIR: /app/uploads
       LOG_DIR: /app/logs
       TZ: Asia/Shanghai
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
     volumes:
       # 上传文件与日志持久化
       - pms-uploads:/app/uploads
