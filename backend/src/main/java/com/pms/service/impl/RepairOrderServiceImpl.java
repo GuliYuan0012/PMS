@@ -15,6 +15,7 @@ import com.pms.repository.RepairOrderRepository;
 import com.pms.repository.ResidentRepository;
 import com.pms.repository.SysUserRepository;
 import com.pms.security.OwnershipChecker;
+import com.pms.service.AuditLogService;
 import com.pms.service.OrderStatusMachine;
 import com.pms.service.RepairOrderService;
 import java.time.Duration;
@@ -55,6 +56,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     private final OrderStatusMachine statusMachine;
     private final OwnershipChecker ownershipChecker;
     private final JdbcTemplate jdbc;
+    private final AuditLogService auditLogService;
 
     public RepairOrderServiceImpl(RepairOrderRepository orderRepository,
                                   RepairOrderLogRepository logRepository,
@@ -63,7 +65,8 @@ public class RepairOrderServiceImpl implements RepairOrderService {
                                   SysUserRepository userRepository,
                                   OrderStatusMachine statusMachine,
                                   OwnershipChecker ownershipChecker,
-                                  JdbcTemplate jdbc) {
+                                  JdbcTemplate jdbc,
+                                  AuditLogService auditLogService) {
         this.orderRepository = orderRepository;
         this.logRepository = logRepository;
         this.residentRepository = residentRepository;
@@ -72,6 +75,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         this.statusMachine = statusMachine;
         this.ownershipChecker = ownershipChecker;
         this.jdbc = jdbc;
+        this.auditLogService = auditLogService;
     }
 
     @Override
@@ -198,6 +202,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
         writeLog(id, OrderStatusMachine.ASSIGN, from, to, operator, "审核通过，派单");
+        auditLogService.record(operator, "ORDER_APPROVE", "repair_order:" + id, "派单给 " + targetAssignee);
         return toResponse(load(id));
     }
 
@@ -215,6 +220,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
         writeLog(id, OrderStatusMachine.INVALIDATE, from, to, ownershipChecker.currentUserId(), "审核驳回：" + reason);
+        auditLogService.record(ownershipChecker.currentUserId(), "ORDER_REJECT", "repair_order:" + id, reason);
         return toResponse(load(id));
     }
 

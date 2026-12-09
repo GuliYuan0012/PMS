@@ -62,6 +62,11 @@ public class SecurityConfig {
                                 "/api/payments/callback",
                                 "/uploads/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/workers/*/reviews").permitAll()
+                        // 前端路由（非 /api、非静态资源）放行，交给 SpaForwardFilter 转发 index.html
+                        .requestMatchers(request -> "GET".equals(request.getMethod())
+                                && !request.getRequestURI().startsWith("/api")
+                                && !request.getRequestURI().startsWith("/uploads")
+                                && !request.getRequestURI().startsWith("/actuator")).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint(authenticationEntryPoint)
