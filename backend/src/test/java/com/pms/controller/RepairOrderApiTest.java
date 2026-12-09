@@ -64,6 +64,21 @@ class RepairOrderApiTest {
         residentB = tokenOf(RESIDENT_B, "RESIDENT", null);
         staff = tokenOf(STAFF_ID, "STAFF", "MANAGER");
         seedPermissions();
+        seedData();
+    }
+
+    /** 基础数据：房屋 1 属于 301，房屋 2 属于 302，401 是物业员工。 */
+    private void seedData() {
+        jdbc.update("INSERT IGNORE INTO house (id, building_no, unit_no, room_no, area, status) "
+                + "VALUES (1,'9','1','101',?,'NORMAL')", new java.math.BigDecimal("89.50"));
+        jdbc.update("INSERT IGNORE INTO house (id, building_no, unit_no, room_no, area, status) "
+                + "VALUES (2,'9','1','102',?,'NORMAL')", new java.math.BigDecimal("89.50"));
+        jdbc.update("INSERT IGNORE INTO resident (house_id, user_id, role, status, start_date) "
+                + "VALUES (1, 301, 'OWNER', 'ACTIVE', '2025-01-01')");
+        jdbc.update("INSERT IGNORE INTO resident (house_id, user_id, role, status, start_date) "
+                + "VALUES (2, 302, 'OWNER', 'ACTIVE', '2025-01-01')");
+        jdbc.update("INSERT IGNORE INTO sys_user (id, phone, password, real_name, user_type, staff_role, status) "
+                + "VALUES (401,'13911110401','x','测试员工','STAFF','WORKER','ACTIVE')");
     }
 
     private String tokenOf(long id, String type, String staffRole) {
@@ -190,7 +205,7 @@ class RepairOrderApiTest {
     @Test
     @DisplayName("详情：查看他人数据返回 403 + 1003")
     void detail_otherOwnerForbidden() throws Exception {
-        long id = createOrder(residentB, 1, "B 的报修");
+        long id = createOrder(residentB, 2, "B 的报修");
         mockMvc.perform(get("/api/repair-orders/" + id).header("Authorization", residentA))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(1003));
@@ -315,7 +330,7 @@ class RepairOrderApiTest {
     @Test
     @DisplayName("修改：非本人返回 403 + 1003")
     void update_otherOwnerForbidden() throws Exception {
-        long id = createOrder(residentB, 1, "B 的工单");
+        long id = createOrder(residentB, 2, "B 的工单");
         mockMvc.perform(put("/api/repair-orders/" + id)
                         .header("Authorization", residentA)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -324,5 +339,58 @@ class RepairOrderApiTest {
                                 """))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(1003));
+    }
+
+    // ---------- 修复后新增：数据范围与指派校验 ----------
+
+    @Test
+    @DisplayName("列表：只返回本人提交的工单，看不到他人的")
+    void list_excludesOthersOrders() throws Exception {
+        long mine = createOrder(residentA, 1, "我的工单");
+        long others = createOrder(residentB, 2, "别人的工单");
+
+        mockMvc.perform(get("/api/repair-orders").header("Authorization", residentA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.list[?(@.id == " + mine + ")]").exists())
+                .andExpect(jsonPath("$.data.list[?(@.id == " + others + ")]").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("新建：为不属于自己的房屋报修返回 403 + 1003")
+    void create_houseNotOwned() throws Exception {
+        mockMvc.perform(post("/api/repair-orders")
+                        .header("Authorization", residentA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody(2, "WATER", "替别人家报修")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(1003));
+    }
+
+    @Test
+    @DisplayName("审核通过：指派给非物业员工返回 42201")
+    void approve_assigneeNotStaff() throws Exception {
+        long id = createOrder(residentA, 1, "指派给住户");
+        mockMvc.perform(post("/api/admin/repair-orders/" + id + "/approve")
+                        .header("Authorization", staff)
+                        .param("assigneeId", String.valueOf(RESIDENT_A)))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201));
+    }
+
+    @Test
+    @DisplayName("详情：物业员工（有 order:pool）可以查看住户工单")
+    void detail_staffCanView() throws Exception {
+        long id = createOrder(residentA, 1, "客服要看详情");
+        mockMvc.perform(get("/api/repair-orders/" + id).header("Authorization", staff))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(id));
+    }
+
+    @Test
+    @DisplayName("列表：不支持的排序值返回 42201")
+    void list_unsupportedSort() throws Exception {
+        mockMvc.perform(get("/api/repair-orders").param("sort", "price").header("Authorization", residentA))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201));
     }
 }
