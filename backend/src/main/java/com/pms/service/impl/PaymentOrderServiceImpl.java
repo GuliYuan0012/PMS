@@ -42,6 +42,9 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     private final ResidentRepository residentRepository;
     private final AuditLogService auditLogService;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     public PaymentOrderServiceImpl(PaymentRepository paymentRepository,
                                    BillRepository billRepository,
                                    PaymentStatusMachine statusMachine,
@@ -89,7 +92,10 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         payment.setAmountFen(amount);
         payment.setStatus(PaymentStatusMachine.PENDING);
         try {
-            return PaymentResponse.of(paymentRepository.saveAndFlush(payment));
+            Payment saved = paymentRepository.saveAndFlush(payment);
+            // created_at 为 insertable=false，refresh 才能真正从库里读出来
+            entityManager.refresh(saved);
+            return PaymentResponse.of(saved);
         } catch (DataIntegrityViolationException ex) {
             // 生成列唯一索引兜底：同一买家同一账单只能有一笔进行中
             throw new BizException(ErrorCode.DUPLICATE_SUBMIT, "你已有一笔进行中的订单");
