@@ -5,30 +5,41 @@
 
 ## [Unreleased]
 
-### Added
-
-- 「我的账单」模块：`GET /api/bills/my`（按状态过滤）、`GET /api/bills/{id}`（归属校验），前端账单页支持一键缴费
-- 「我的报修」模块：`POST /api/repair-orders/{id}/cancel`（住户撤销），前端报修页支持新建/撤销/等级徽章
-- 测试：`BillApiTest`（5 条）、`RepairCancelTest`（2 条），总数 100 → 107
-
-### Changed
-
-- `BillResponse` 可缴状态与库约束对齐（`PENDING`/`PARTIAL`/`OVERDUE`）
-- `docs/05-接口清单.md` 新增 §3.12 我的账单、§3.13 我的报修
-- `docs/03-数据库.md` 新增 §十一 迁移记录（V1~V10）
+## [1.0.1] - 2026-12-13
 
 ### Added
 
-- 审计日志 `AuditLogService`（工单通过/驳回、支付确认/驳回）
+- 「我的账单」模块：`GET /api/bills/my`（按状态过滤）、`GET /api/bills/{id}`（归属校验），前端支持一键缴费
+- 「我的报修」模块：`POST /api/repair-orders/{id}/cancel`（住户撤销），前端支持新建/撤销与等级徽章
+- 管理端页面补齐：工单管理、费用管理、用户管理、权限配置、基础数据（房屋/住户/费用项）
+- 按月批量出账：`POST /api/admin/bills/generate`（按面积/固定计费，重复出账自动跳过）与账单查询
+- 用户管理接口：分页搜索、角色/状态过滤、启用禁用（写 `audit_logs`）
+- 权限矩阵接口：`GET/PUT /api/admin/permissions`，新增权限点 `role:assign`（`V11`）
+- 基础数据接口：房屋新增/查询、住户绑定/解绑、费用项 CRUD
+- 审计日志 `AuditLogService`（工单通过/驳回、支付确认/驳回、用户状态变更）
 - `POST /api/admin/ranking-config/recalculate` 手动触发全量重算
+- 前端统一主题：`styles/theme.css`，美化登录页、顶栏与各业务页面
 
 ### Fixed
 
+- 缴费接口 IDOR：`createIntent` 增加房屋归属校验
+- 支付单 `createdAt` 始终为 null（`insertable=false`，保存后 `entityManager.refresh`）
 - 举报裁定权限收紧为 `review:moderate`（`V10__review_moderate.sql`），仅超管可裁定
+- 解绑住户状态与库约束对齐（`MOVED_OUT` 而非 `INACTIVE`）
+- ADMIN 补齐基础数据所需权限（`V12__basic_data_perms.sql`）
+- 前端表格固定列宽，避免文字挤压导致页数膨胀
 
 ### Changed
 
-- `docs/06-测试报告.md` 更新为 100 个用例全绿（覆盖率 service 76.7%）
+- 测试：新增 `BillApiTest`、`RepairCancelTest`、`AdminUserApiTest`、`PermissionAdminApiTest`、
+  `BasicDataApiTest`、`BillAdminApiTest`、`PaymentToBillFlowTest`，总数 107 → 124
+- `docs/05-接口清单.md` 新增 §3.12 我的账单、§3.13 我的报修，并补 `channel` 查询参数说明
+- `docs/03-数据库.md` 新增 §十一 迁移记录（V1~V12）
+- `docs/06-测试报告.md` 更新为 124 个用例全绿
+
+### Notes
+
+- 安全加固（令牌校验账号状态）曾尝试提交但因测试夹具问题回滚，见提交 `513347c` / `7c0f6ad`
 
 ## [1.0.0] - 2026-12-09
 
