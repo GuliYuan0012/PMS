@@ -6,6 +6,7 @@ import com.pms.dto.response.PropertyTreeResponse;
 import com.pms.dto.response.PropertyTreeResponse.BuildingNode;
 import com.pms.dto.response.PropertyTreeResponse.RoomNode;
 import com.pms.dto.response.PropertyTreeResponse.UnitNode;
+import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -30,12 +31,14 @@ public class PropertyStructureService {
     private final JdbcTemplate jdbc;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     public PropertyStructureService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker,
-                                    AuditLogService auditLogService) {
+                                    AuditLogService auditLogService, DataScopeService dataScopeService) {
         this.jdbc = jdbc;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
+        this.dataScopeService = dataScopeService;
     }
 
     // ---------------- 树形查询 ----------------
@@ -43,6 +46,7 @@ public class PropertyStructureService {
     /** 按小区返回完整层级；projectId 为空时返回全部小区。 */
     @Transactional(readOnly = true)
     public List<PropertyTreeResponse> tree(Long projectId) {
+        projectId = dataScopeService.resolveProjectFilter(projectId);
         List<Map<String, Object>> projects = projectId == null
                 ? jdbc.queryForList("select id, name, address, status from project where deleted = 0 order by id")
                 : jdbc.queryForList("select id, name, address, status from project where id = ? and deleted = 0", projectId);

@@ -2,6 +2,7 @@ package com.pms.service;
 
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
+import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -18,11 +19,14 @@ public class BasicDataService {
     private final JdbcTemplate jdbc;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
-    public BasicDataService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService) {
+    public BasicDataService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService,
+                            DataScopeService dataScopeService) {
         this.jdbc = jdbc;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
+        this.dataScopeService = dataScopeService;
     }
 
     // ---------------- 房屋 ----------------
@@ -44,6 +48,11 @@ public class BasicDataService {
         if (st != null) {
             sql.append(" and status = ?");
             args.add(st);
+        }
+        Long scope = dataScopeService.currentProjectScope();
+        if (scope != null) {
+            sql.append(" and project_id = ?");
+            args.add(scope);
         }
         List<Map<String, Object>> all = jdbc.queryForList(sql.toString(), args.toArray());
         int from = Math.min((p - 1) * size, all.size());

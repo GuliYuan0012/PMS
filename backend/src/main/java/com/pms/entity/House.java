@@ -20,6 +20,10 @@ public class House {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** 所属小区（project.id），用于按小区做数据范围过滤 */
+    @Column(name = "project_id")
+    private Long projectId;
+
     @Column(name = "building_no", nullable = false, length = 20)
     private String buildingNo;
 

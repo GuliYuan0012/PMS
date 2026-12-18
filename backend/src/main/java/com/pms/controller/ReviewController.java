@@ -33,6 +33,7 @@ public class ReviewController {
 
     /** 公开接口：不登录也能查看某维修工的评价。 */
     @GetMapping("/api/workers/{id}/reviews")
+    @PreAuthorize("permitAll()")
     public ApiResponse<PageResult<ReviewResponse>> listByWorker(
             @PathVariable Long id,
             @RequestParam(defaultValue = "1") int page,

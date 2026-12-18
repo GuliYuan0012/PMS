@@ -4,6 +4,7 @@ import com.pms.common.ApiResponse;
 import com.pms.dto.response.MyScoreResponse;
 import com.pms.security.UserPrincipal;
 import com.pms.service.SellerScoreService;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,6 +22,7 @@ public class MyScoreController {
     }
 
     @GetMapping("/score")
+    @PreAuthorize("isAuthenticated()")
     public ApiResponse<MyScoreResponse> myScore(@AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.ok(scoreService.myScore(principal.userId()));
     }

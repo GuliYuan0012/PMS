@@ -2,6 +2,7 @@ package com.pms.service;
 
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
+import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -24,12 +25,15 @@ public class VisitorService {
     private final JdbcTemplate jdbc;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
     private final SecureRandom random = new SecureRandom();
 
-    public VisitorService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService) {
+    public VisitorService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService,
+                           DataScopeService dataScopeService) {
         this.jdbc = jdbc;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
+        this.dataScopeService = dataScopeService;
     }
 
     // ---------------- 业主预约 ----------------
@@ -149,6 +153,11 @@ public class VisitorService {
         if (status != null && !status.isBlank()) {
             sql.append(" and v.status = ?");
             args.add(status);
+        }
+        Long scope = dataScopeService.currentProjectScope();
+        if (scope != null) {
+            sql.append(" and h.project_id = ?");
+            args.add(scope);
         }
         if (keyword != null && !keyword.isBlank()) {
             sql.append(" and (v.visitor_name like ? or v.visitor_phone like ? or v.pass_code like ?)");

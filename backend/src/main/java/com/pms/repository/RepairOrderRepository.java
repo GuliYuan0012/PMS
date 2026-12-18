@@ -11,16 +11,18 @@ import org.springframework.data.repository.query.Param;
 
 public interface RepairOrderRepository extends JpaRepository<RepairOrder, Long> {
 
-    /** 管理员：全小区按状态/分类/关键词检索。 */
     @Query("""
             select o from RepairOrder o
             where o.status in :statuses
               and (:category is null or o.category = :category)
               and (:keyword is null or o.description like concat('%', :keyword, '%'))
+              and (:projectId is null
+                   or exists (select 1 from House h where h.id = o.houseId and h.projectId = :projectId))
             """)
     Page<RepairOrder> search(@Param("statuses") List<String> statuses,
                              @Param("category") String category,
                              @Param("keyword") String keyword,
+                             @Param("projectId") Long projectId,
                              Pageable pageable);
 
     /** 住户：只检索自己提交的工单（数据权限下沉到 SQL）。 */

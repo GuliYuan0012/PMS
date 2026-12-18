@@ -16,6 +16,7 @@ import com.pms.repository.ResidentRepository;
 import com.pms.repository.SysUserRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.AuditLogService;
+import com.pms.security.DataScopeService;
 import com.pms.service.OrderStatusMachine;
 import com.pms.service.RepairOrderService;
 import java.time.Duration;
@@ -56,6 +57,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     private final OrderStatusMachine statusMachine;
     private final OwnershipChecker ownershipChecker;
     private final JdbcTemplate jdbc;
+    private final DataScopeService dataScopeService;
     private final AuditLogService auditLogService;
 
     public RepairOrderServiceImpl(RepairOrderRepository orderRepository,
@@ -66,6 +68,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
                                   OrderStatusMachine statusMachine,
                                   OwnershipChecker ownershipChecker,
                                   JdbcTemplate jdbc,
+                                  DataScopeService dataScopeService,
                                   AuditLogService auditLogService) {
         this.orderRepository = orderRepository;
         this.logRepository = logRepository;
@@ -75,6 +78,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         this.statusMachine = statusMachine;
         this.ownershipChecker = ownershipChecker;
         this.jdbc = jdbc;
+        this.dataScopeService = dataScopeService;
         this.auditLogService = auditLogService;
     }
 
@@ -176,7 +180,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     public PageResult<RepairOrderResponse> adminList(int page, int pageSize, String status, String category, String keyword) {
         String target = (status == null || status.isBlank()) ? OrderStatusMachine.PENDING : status;
         var result = orderRepository.search(List.of(target), blankToNull(category),
-                blankToNull(keyword), pageable(page, pageSize));
+                blankToNull(keyword), dataScopeService.currentProjectScope(), pageable(page, pageSize));
         Map<Long, String> levels = sellerLevels(result.getContent());
         Map<Long, Long> fees = materialFees(result.getContent());
         return PageResult.of(result, o -> toResponse(o, levels.get(o.getAssigneeId()), fees.getOrDefault(o.getId(), 0L)));

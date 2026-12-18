@@ -9,6 +9,7 @@ import com.pms.entity.Payment;
 import com.pms.repository.BillRepository;
 import com.pms.repository.PaymentRepository;
 import com.pms.repository.ResidentRepository;
+import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.PaymentOrderService;
 import com.pms.service.AuditLogService;
@@ -41,6 +42,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     private final OwnershipChecker ownershipChecker;
     private final ResidentRepository residentRepository;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
@@ -50,13 +52,15 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                                    PaymentStatusMachine statusMachine,
                                    OwnershipChecker ownershipChecker,
                                    ResidentRepository residentRepository,
-                                   AuditLogService auditLogService) {
+                                   AuditLogService auditLogService,
+                                   DataScopeService dataScopeService) {
         this.paymentRepository = paymentRepository;
         this.billRepository = billRepository;
         this.statusMachine = statusMachine;
         this.ownershipChecker = ownershipChecker;
         this.residentRepository = residentRepository;
         this.auditLogService = auditLogService;
+        this.dataScopeService = dataScopeService;
     }
 
     @Override
@@ -190,9 +194,14 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         if (seller && !hasAuthority("bill:read_all")) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权查看卖方订单");
         }
-        Page<Payment> result = seller
-                ? paymentRepository.findAll(pageable)
-                : paymentRepository.findByPayerId(ownershipChecker.currentUserId(), pageable);
+        Page<Payment> result;
+        if (seller) {
+            Long scope = dataScopeService.currentProjectScope();
+            result = scope == null ? paymentRepository.findAll(pageable)
+                    : paymentRepository.findByProjectId(scope, pageable);
+        } else {
+            result = paymentRepository.findByPayerId(ownershipChecker.currentUserId(), pageable);
+        }
         return PageResult.of(result, PaymentResponse::of);
     }
 

@@ -2,6 +2,7 @@ package com.pms.service;
 
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
+import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -19,11 +20,14 @@ public class BillAdminService {
     private final JdbcTemplate jdbc;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
+    private final DataScopeService dataScopeService;
 
-    public BillAdminService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService) {
+    public BillAdminService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService,
+                            DataScopeService dataScopeService) {
         this.jdbc = jdbc;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
+        this.dataScopeService = dataScopeService;
     }
 
     /**
@@ -43,10 +47,12 @@ public class BillAdminService {
         String chargeType = (String) feeRows.get(0).get("charge_type");
         long unitPrice = ((Number) feeRows.get(0).get("unit_price_fen")).longValue();
 
+        Long scope = dataScopeService.currentProjectScope();
         List<Map<String, Object>> houses = jdbc.queryForList(
                 "select h.id, h.area from house h "
-                        + "where h.status in ('NORMAL','OCCUPIED') and exists ("
-                        + "  select 1 from resident r where r.house_id = h.id and r.role = 'OWNER' and r.status = 'ACTIVE')");
+                        + "where h.status in ('NORMAL','OCCUPIED') and (? is null or h.project_id = ?) and exists ("
+                        + "  select 1 from resident r where r.house_id = h.id and r.role = 'OWNER' and r.status = 'ACTIVE')",
+                scope, scope);
         int inserted = 0;
         int skipped = 0;
         for (Map<String, Object> h : houses) {
@@ -82,11 +88,16 @@ public class BillAdminService {
     public Map<String, Object> list(String period, String status, Long houseId, int page, int pageSize) {
         int p = page < 1 ? 1 : page;
         int size = pageSize < 1 ? 20 : Math.min(pageSize, 50);
+        Long scope = dataScopeService.currentProjectScope();
         StringBuilder sql = new StringBuilder(
                 "select b.id, b.house_id, h.building_no, h.unit_no, h.room_no, b.fee_item_id, f.name as fee_name, "
                         + "b.`period`, b.amount_fen, b.paid_fen, b.due_date, b.status "
                         + "from bill b left join house h on h.id = b.house_id left join fee_item f on f.id = b.fee_item_id where 1=1");
         List<Object> args = new java.util.ArrayList<>();
+        if (scope != null) {
+            sql.append(" and h.project_id = ?");
+            args.add(scope);
+        }
         if (period != null && !period.isBlank()) {
             sql.append(" and b.`period` = ?");
             args.add(period);

@@ -1,6 +1,7 @@
 package com.pms.service;
 
 import com.pms.common.BizException;
+import com.pms.security.DataScopeService;
 import com.pms.common.ErrorCode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -18,9 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class DashboardService {
 
     private final JdbcTemplate jdbc;
+    private final DataScopeService dataScopeService;
 
-    public DashboardService(JdbcTemplate jdbc) {
+    public DashboardService(JdbcTemplate jdbc, DataScopeService dataScopeService) {
         this.jdbc = jdbc;
+        this.dataScopeService = dataScopeService;
     }
 
     /**
@@ -36,6 +39,8 @@ public class DashboardService {
         if (start.isAfter(end)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "开始日期不能晚于结束日期");
         }
+        // 物业员工只能看本小区：把请求参数收敛到自己的小区
+        projectId = dataScopeService.resolveProjectFilter(projectId);
         if (projectId != null) {
             Integer exists = jdbc.queryForObject(
                     "select count(*) from project where id = ? and deleted = 0", Integer.class, projectId);
