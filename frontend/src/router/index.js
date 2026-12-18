@@ -54,6 +54,18 @@ const routes = [
     component: () => import('@/views/AdminNoticesView.vue'),
     meta: { title: '公告管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
+  {
+    path: '/visitors',
+    name: 'visitors',
+    component: () => import('@/views/VisitorsView.vue'),
+    meta: { title: '访客预约', requiresAuth: true, roles: ['RESIDENT'] }
+  },
+  {
+    path: '/admin/visitors',
+    name: 'admin-visitors',
+    component: () => import('@/views/AdminVisitorsView.vue'),
+    meta: { title: '访客管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+  },
   // ===== 住户侧 =====
   {
     path: '/my/bills',
