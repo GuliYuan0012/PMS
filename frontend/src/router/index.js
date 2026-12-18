@@ -118,6 +118,12 @@ const routes = [
     component: () => import('@/views/DashboardView.vue'),
     meta: { title: '经营看板', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
+  {
+    path: '/admin/devices',
+    name: 'admin-devices',
+    component: () => import('@/views/AdminDevicesView.vue'),
+    meta: { title: '设备管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+  },
   // ===== 系统管理员 =====
   {
     path: '/admin/users',

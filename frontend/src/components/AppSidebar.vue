@@ -25,6 +25,7 @@ const menus = computed(() => {
       { index: '/admin/orders', label: '工单管理' },
       { index: '/admin/notices', label: '公告管理' },
       { index: '/admin/visitors', label: '访客管理' },
+      { index: '/admin/devices', label: '设备管理' },
       { index: '/admin/bills', label: '费用管理' },
       { index: '/me/profile', label: '个人中心' }
     ]
@@ -35,6 +36,7 @@ const menus = computed(() => {
       { index: '/admin/orders', label: '工单管理' },
       { index: '/admin/notices', label: '公告管理' },
       { index: '/admin/visitors', label: '访客管理' },
+      { index: '/admin/devices', label: '设备管理' },
       { index: '/admin/projects', label: '小区管理' },
       { index: '/admin/properties', label: '房产结构' },
       { index: '/admin/users', label: '用户管理' },
