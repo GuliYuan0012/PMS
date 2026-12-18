@@ -74,7 +74,7 @@ public class BasicDataService {
             var rows = jdbc.queryForList("select id from project where deleted = 0 order by id limit 1", Long.class);
             project = rows.isEmpty() ? null : rows.get(0);
         }
-        jdbc.update("insert into house (project_id, building_no, unit_no, room_no, area, status) values (?, ?, ?, ?, ?, 'NORMAL')",
+        jdbc.update("insert into house (project_id, building_no, unit_no, room_no, area, status) values (?, ?, ?, ?, ?, 'OCCUPIED')",
                 project, buildingNo, unitNo == null ? "" : unitNo, roomNo, area);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
         auditLogService.record(ownershipChecker.currentUserId(), "HOUSE_CREATE", "house:" + id, buildingNo + "-" + roomNo);

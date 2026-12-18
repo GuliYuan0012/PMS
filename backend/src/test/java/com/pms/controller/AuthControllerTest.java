@@ -38,6 +38,9 @@ class AuthControllerTest {
     private JwtTokenProvider jwtTokenProvider;
 
     @MockitoBean
+    private com.pms.security.UserStatusCache userStatusCache;
+
+    @MockitoBean
     private RolePermissionRepository rolePermissionRepository;
 
     @MockitoBean

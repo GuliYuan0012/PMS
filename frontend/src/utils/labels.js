@@ -29,8 +29,10 @@ export const ORDER_URGENCY = {
 }
 
 export const HOUSE_STATUS = {
-  NORMAL: '正常',
+  NORMAL: '已入住',
+  OCCUPIED: '已入住',
   VACANT: '空置',
+  SOLD_UNOCCUPIED: '已售未入住',
   DISABLED: '停用'
 }
 

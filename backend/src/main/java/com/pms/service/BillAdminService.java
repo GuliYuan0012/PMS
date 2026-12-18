@@ -45,7 +45,7 @@ public class BillAdminService {
 
         List<Map<String, Object>> houses = jdbc.queryForList(
                 "select h.id, h.area from house h "
-                        + "where h.status = 'NORMAL' and exists ("
+                        + "where h.status in ('NORMAL','OCCUPIED') and exists ("
                         + "  select 1 from resident r where r.house_id = h.id and r.role = 'OWNER' and r.status = 'ACTIVE')");
         int inserted = 0;
         int skipped = 0;

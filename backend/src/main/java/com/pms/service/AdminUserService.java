@@ -7,6 +7,7 @@ import com.pms.dto.response.PageResult;
 import com.pms.entity.SysUser;
 import com.pms.repository.SysUserRepository;
 import com.pms.security.OwnershipChecker;
+import com.pms.security.UserStatusCache;
 import java.util.Set;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -24,13 +25,16 @@ public class AdminUserService {
     private final SysUserRepository userRepository;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
+    private final UserStatusCache userStatusCache;
 
     public AdminUserService(SysUserRepository userRepository,
                             OwnershipChecker ownershipChecker,
-                            AuditLogService auditLogService) {
+                            AuditLogService auditLogService,
+                            UserStatusCache userStatusCache) {
         this.userRepository = userRepository;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
+        this.userStatusCache = userStatusCache;
     }
 
     @Transactional(readOnly = true)
@@ -60,6 +64,8 @@ public class AdminUserService {
         user.setStatus(status);
         userRepository.save(user);
         auditLogService.record(actor, "USER_STATUS_UPDATE", "sys_user:" + id, "status=" + status);
+        // 账号状态变化立即失效状态缓存，旧令牌下一次请求即被拦截
+        userStatusCache.evict(id);
         return AdminUserResponse.of(user);
     }
 

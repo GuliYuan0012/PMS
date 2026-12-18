@@ -114,7 +114,8 @@ public class ProjectAdminService {
                     "该小区下仍有 " + houseCount + " 套房屋，禁止删除，请先解绑房屋");
         }
         p.setDeleted(true);
-        projectRepository.save(p);
+        // flush：同事务内后续 JdbcTemplate 查询（如存在性校验/测试断言）才能看到软删除
+        projectRepository.saveAndFlush(p);
         auditLogService.record(ownershipChecker.currentUserId(), "PROJECT_DELETE", "project:" + id, p.getName());
     }
 
