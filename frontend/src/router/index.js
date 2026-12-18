@@ -42,7 +42,19 @@ const routes = [
     name: 'profile',
     component: () => import('@/views/ProfileView.vue'),
     meta: { title: '个人中心', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
-  },  // ===== 住户侧 =====
+  },  {
+    path: '/notices',
+    name: 'notices',
+    component: () => import('@/views/NoticesView.vue'),
+    meta: { title: '公告通知', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
+  },
+  {
+    path: '/admin/notices',
+    name: 'admin-notices',
+    component: () => import('@/views/AdminNoticesView.vue'),
+    meta: { title: '公告管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+  },
+  // ===== 住户侧 =====
   {
     path: '/my/bills',
     name: 'my-bills',

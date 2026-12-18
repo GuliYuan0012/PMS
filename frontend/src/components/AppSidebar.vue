@@ -12,6 +12,7 @@ const menus = computed(() => {
   if (auth.role === 'RESIDENT') {
     return [
       { index: '/orders', label: '工单列表' },
+      { index: '/notices', label: '公告通知' },
       { index: '/my/bills', label: '我的账单' },
       { index: '/my/repairs', label: '我的报修' },
       { index: '/me/profile', label: '个人中心' }
@@ -20,12 +21,14 @@ const menus = computed(() => {
   if (auth.role === 'STAFF') {
     return [
       { index: '/admin/orders', label: '工单管理' },
+      { index: '/admin/notices', label: '公告管理' },
       { index: '/admin/bills', label: '费用管理' },
       { index: '/me/profile', label: '个人中心' }
     ]
   }
   if (auth.role === 'ADMIN') {
     return [
+      { index: '/admin/notices', label: '公告管理' },
       { index: '/admin/projects', label: '小区管理' },
       { index: '/admin/properties', label: '房产结构' },
       { index: '/admin/users', label: '用户管理' },
