@@ -26,6 +26,7 @@ const menus = computed(() => {
   }
   if (auth.role === 'ADMIN') {
     return [
+      { index: '/admin/projects', label: '小区管理' },
       { index: '/admin/users', label: '用户管理' },
       { index: '/admin/overview', label: '房屋总览' },
       { index: '/admin/houses', label: '基础数据' },

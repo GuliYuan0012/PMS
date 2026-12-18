@@ -13,7 +13,8 @@ const pageSize = ref(10)
 const keyword = ref('')
 
 const houseDialog = ref(false)
-const houseForm = reactive({ buildingNo: '', unitNo: '', roomNo: '', area: 90 })
+const houseForm = reactive({ buildingNo: '', unitNo: '', roomNo: '', area: 90, projectId: null })
+const projectOptions = ref([])
 
 const drawer = ref(false)
 const currentHouse = ref(null)
@@ -39,8 +40,17 @@ async function loadHouses() {
   }
 }
 
+async function loadProjects() {
+  try {
+    const data = await request.get('/admin/projects', { params: { page: 1, pageSize: 50 } })
+    projectOptions.value = data.list || []
+  } catch {
+    projectOptions.value = []
+  }
+}
+
 async function createHouse() {
-  await request.post('/admin/houses', { ...houseForm, area: Number(houseForm.area) })
+  await request.post('/admin/houses', { ...houseForm, area: Number(houseForm.area), projectId: houseForm.projectId ? Number(houseForm.projectId) : null })
   ElMessage.success('房屋已创建')
   houseDialog.value = false
   loadHouses()
@@ -91,6 +101,7 @@ async function createFeeItem() {
 }
 
 onMounted(() => {
+  loadProjects()
   loadHouses()
   loadFeeItems()
 })
@@ -158,6 +169,11 @@ onMounted(() => {
 
     <el-dialog v-model="houseDialog" title="新增房屋" width="440px">
       <el-form label-width="80px">
+        <el-form-item label="所属小区">
+          <el-select v-model="houseForm.projectId" placeholder="默认第一个启用小区" clearable style="width: 100%">
+            <el-option v-for="pj in projectOptions" :key="pj.id" :label="pj.name" :value="pj.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="楼栋号"><el-input v-model="houseForm.buildingNo" /></el-form-item>
         <el-form-item label="单元号"><el-input v-model="houseForm.unitNo" /></el-form-item>
         <el-form-item label="房号"><el-input v-model="houseForm.roomNo" /></el-form-item>

@@ -78,6 +78,11 @@ const routes = [
     name: 'admin-overview',
     component: () => import('@/views/AdminHouseOverviewView.vue'),
     meta: { title: '房屋总览', requiresAuth: true, roles: ['ADMIN'] }
+  },  {
+    path: '/admin/projects',
+    name: 'admin-projects',
+    component: () => import('@/views/AdminProjectsView.vue'),
+    meta: { title: '小区管理', requiresAuth: true, roles: ['ADMIN'] }
   },  // ===== 系统管理员 =====
   {
     path: '/admin/users',

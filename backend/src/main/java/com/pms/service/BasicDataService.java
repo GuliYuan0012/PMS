@@ -55,7 +55,7 @@ public class BasicDataService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> createHouse(String buildingNo, String unitNo, String roomNo, BigDecimal area) {
+    public Map<String, Object> createHouse(String buildingNo, String unitNo, String roomNo, BigDecimal area, Long projectId) {
         if (buildingNo == null || buildingNo.isBlank() || roomNo == null || roomNo.isBlank()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "楼栋号与房号不能为空");
         }
@@ -68,8 +68,14 @@ public class BasicDataService {
         if (exists != null && exists > 0) {
             throw new BizException(ErrorCode.STATE_CONFLICT, "该房屋已存在");
         }
-        jdbc.update("insert into house (building_no, unit_no, room_no, area, status) values (?, ?, ?, ?, 'NORMAL')",
-                buildingNo, unitNo == null ? "" : unitNo, roomNo, area);
+        // 未指定小区时默认归入第一个启用中的小区
+        Long project = projectId;
+        if (project == null) {
+            var rows = jdbc.queryForList("select id from project where deleted = 0 order by id limit 1", Long.class);
+            project = rows.isEmpty() ? null : rows.get(0);
+        }
+        jdbc.update("insert into house (project_id, building_no, unit_no, room_no, area, status) values (?, ?, ?, ?, ?, 'NORMAL')",
+                project, buildingNo, unitNo == null ? "" : unitNo, roomNo, area);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
         auditLogService.record(ownershipChecker.currentUserId(), "HOUSE_CREATE", "house:" + id, buildingNo + "-" + roomNo);
         return Map.of("id", id);

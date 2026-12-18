@@ -30,7 +30,7 @@ public class HouseAdminController {
     }
 
     public record HouseRequest(@NotBlank String buildingNo, String unitNo, @NotBlank String roomNo,
-                               @NotNull BigDecimal area) {
+                               @NotNull BigDecimal area, Long projectId) {
     }
 
     public record BindRequest(@NotNull Long userId, String role) {
@@ -49,7 +49,7 @@ public class HouseAdminController {
     @PreAuthorize("hasAuthority('house:manage')")
     public ApiResponse<Map<String, Object>> create(@Valid @RequestBody HouseRequest request) {
         return ApiResponse.ok(service.createHouse(request.buildingNo(), request.unitNo(),
-                request.roomNo(), request.area()));
+                request.roomNo(), request.area(), request.projectId()));
     }
 
     @GetMapping("/{id}/residents")
