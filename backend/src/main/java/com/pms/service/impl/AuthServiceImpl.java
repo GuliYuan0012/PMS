@@ -12,6 +12,7 @@ import com.pms.repository.SysUserRepository;
 import com.pms.security.JwtTokenProvider;
 import com.pms.security.OwnershipChecker;
 import com.pms.security.UserPrincipal;
+import com.pms.service.AuditLogService;
 import com.pms.service.AuthService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -48,17 +49,20 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider tokenProvider;
     private final OwnershipChecker ownershipChecker;
+    private final AuditLogService auditLogService;
 
     public AuthServiceImpl(SysUserRepository userRepository,
                            RolePermissionRepository permissionRepository,
                            PasswordEncoder passwordEncoder,
                            JwtTokenProvider tokenProvider,
-                           OwnershipChecker ownershipChecker) {
+                           OwnershipChecker ownershipChecker,
+                           AuditLogService auditLogService) {
         this.userRepository = userRepository;
         this.permissionRepository = permissionRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenProvider = tokenProvider;
         this.ownershipChecker = ownershipChecker;
+        this.auditLogService = auditLogService;
     }
 
     @Override
@@ -76,6 +80,7 @@ public class AuthServiceImpl implements AuthService {
         user.setStatus("ACTIVE");
         SysUser saved = userRepository.save(user);
         log.info("新用户注册: id={}, phone={}", saved.getId(), saved.getPhone());
+        auditLogService.record(saved.getId(), "USER_REGISTER", "sys_user:" + saved.getId(), "phone=" + saved.getPhone() + ",role=RESIDENT");
         return toUserInfo(saved);
     }
 
@@ -89,6 +94,7 @@ public class AuthServiceImpl implements AuthService {
         if (user.getLockedUntil() != null
                 && user.getLockedUntil().isAfter(java.time.LocalDateTime.now())) {
             log.warn("登录被拒（账号锁定中）: phone={}", request.phone());
+            auditLogService.record(user.getId(), "LOGIN_FAIL", "sys_user:" + user.getId(), "账号锁定中");
             throw new BizException(ErrorCode.ACCOUNT_DISABLED, "账号已锁定，请 10 分钟后再试");
         }
 
@@ -104,10 +110,12 @@ public class AuthServiceImpl implements AuthService {
                 log.warn("登录失败（密码错误）: phone={}, 已失败 {} 次", request.phone(), failed);
             }
             userRepository.save(user);
+            auditLogService.record(user.getId(), "LOGIN_FAIL", "sys_user:" + user.getId(), "密码错误");
             throw new BizException(ErrorCode.UNAUTHORIZED, LOGIN_FAILED);
         }
         if (!"ACTIVE".equals(user.getStatus())) {
             log.warn("登录被拒（账号状态={}）: phone={}", user.getStatus(), request.phone());
+            auditLogService.record(user.getId(), "LOGIN_FAIL", "sys_user:" + user.getId(), "账号状态=" + user.getStatus());
             throw new BizException(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用，请联系管理员");
         }
 
@@ -121,6 +129,7 @@ public class AuthServiceImpl implements AuthService {
                 user.getId(), user.getPhone(), user.getUserType(), user.getStaffRole());
         String token = tokenProvider.createToken(principal);
         log.info("登录成功: id={}, phone={}, userType={}", user.getId(), user.getPhone(), user.getUserType());
+        auditLogService.record(user.getId(), "LOGIN_SUCCESS", "sys_user:" + user.getId(), "phone=" + user.getPhone());
         return new LoginResponse(token, "Bearer", tokenProvider.getExpireSeconds(), toUserInfo(user));
     }
 

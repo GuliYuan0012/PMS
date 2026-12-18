@@ -103,6 +103,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         order.setStatus(OrderStatusMachine.PENDING);
         RepairOrder saved = orderRepository.save(order);
         writeLog(saved.getId(), OrderStatusMachine.SUBMIT, null, OrderStatusMachine.PENDING, userId, "提交报修");
+        auditLogService.record(userId, "ORDER_CREATE", "repair_order:" + saved.getId(), "category=" + request.category());
         return toResponse(saved);
     }
 
@@ -119,6 +120,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         if (request.urgency() != null) {
             order.setUrgency(request.urgency());
         }
+        auditLogService.record(ownershipChecker.currentUserId(), "ORDER_UPDATE", "repair_order:" + id, "category=" + request.category());
         return toResponse(orderRepository.save(order));
     }
 
@@ -240,6 +242,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
         writeLog(id, OrderStatusMachine.CANCEL, from, to, ownershipChecker.currentUserId(), "住户撤销");
+        auditLogService.record(ownershipChecker.currentUserId(), "ORDER_CANCEL", "repair_order:" + id, "from=" + from + ",to=" + to);
         return toResponse(load(id));
     }
 

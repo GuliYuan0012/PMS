@@ -99,6 +99,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             Payment saved = paymentRepository.saveAndFlush(payment);
             // created_at 为 insertable=false，refresh 才能真正从库里读出来
             entityManager.refresh(saved);
+            auditLogService.record(buyerId, "PAYMENT_CREATE", "payment:" + saved.getId(), "bill=" + billId + ",amountFen=" + amount);
             return PaymentResponse.of(saved);
         } catch (DataIntegrityViolationException ex) {
             // 生成列唯一索引兜底：同一买家同一账单只能有一笔进行中
@@ -160,7 +161,9 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         String to = statusMachine.next(payment.getStatus(), PaymentStatusMachine.COMPLETE);
         payment.setStatus(to);
         payment.setCompletedAt(LocalDateTime.now());
-        return PaymentResponse.of(paymentRepository.save(payment));
+        Payment saved = paymentRepository.save(payment);
+        auditLogService.record(ownershipChecker.currentUserId(), "PAYMENT_COMPLETE", "payment:" + id, "账单已结清");
+        return PaymentResponse.of(saved);
     }
 
     @Override
@@ -171,7 +174,9 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         String to = statusMachine.next(payment.getStatus(), PaymentStatusMachine.CANCEL);
         payment.setStatus(to);
         payment.setRemark("买家取消");
-        return PaymentResponse.of(paymentRepository.save(payment));
+        Payment saved = paymentRepository.save(payment);
+        auditLogService.record(ownershipChecker.currentUserId(), "PAYMENT_CANCEL", "payment:" + id, "买家取消");
+        return PaymentResponse.of(saved);
     }
 
     @Override

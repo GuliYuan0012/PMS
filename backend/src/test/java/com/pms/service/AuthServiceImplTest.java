@@ -53,7 +53,8 @@ class AuthServiceImplTest {
     void setUp() {
         passwordEncoder = new BCryptPasswordEncoder(4);
         tokenProvider = new JwtTokenProvider(SECRET, 120);
-        authService = new AuthServiceImpl(userRepository, permissionRepository, passwordEncoder, tokenProvider, ownershipChecker);
+        authService = new AuthServiceImpl(userRepository, permissionRepository, passwordEncoder, tokenProvider, ownershipChecker,
+                org.mockito.Mockito.mock(com.pms.service.AuditLogService.class));
     }
 
     private SysUser user(String phone, String rawPassword, String status) {

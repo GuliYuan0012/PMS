@@ -8,6 +8,7 @@ import com.pms.dto.response.ReviewResponse;
 import com.pms.entity.RepairOrder;
 import com.pms.entity.RepairReview;
 import com.pms.repository.RepairOrderRepository;
+import com.pms.service.AuditLogService;
 import com.pms.repository.RepairReviewRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.OrderStatusMachine;
@@ -28,15 +29,18 @@ public class ReviewServiceImpl implements ReviewService {
     private final RepairOrderRepository orderRepository;
     private final OwnershipChecker ownershipChecker;
     private final SellerScoreService sellerScoreService;
+    private final AuditLogService auditLogService;
 
     public ReviewServiceImpl(RepairReviewRepository reviewRepository,
                              RepairOrderRepository orderRepository,
                              OwnershipChecker ownershipChecker,
-                             SellerScoreService sellerScoreService) {
+                             SellerScoreService sellerScoreService,
+                             AuditLogService auditLogService) {
         this.reviewRepository = reviewRepository;
         this.orderRepository = orderRepository;
         this.ownershipChecker = ownershipChecker;
         this.sellerScoreService = sellerScoreService;
+        this.auditLogService = auditLogService;
     }
 
     @Override
@@ -72,6 +76,7 @@ public class ReviewServiceImpl implements ReviewService {
             ReviewResponse response = ReviewResponse.of(reviewRepository.saveAndFlush(review));
             // 触发卖家评分重算（同一事务内，flush 后可见新评价）
             sellerScoreService.recalculate(review.getWorkerId(), "评价提交");
+            auditLogService.record(review.getReviewerId(), "REVIEW_CREATE", "repair_review:" + review.getId(), "order=" + orderId + ",rating=" + request.rating());
             return response;
         } catch (DataIntegrityViolationException ex) {
             // uk_review_order 兜底：并发提交时仍只允许一条

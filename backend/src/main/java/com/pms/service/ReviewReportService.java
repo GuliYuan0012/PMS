@@ -16,10 +16,13 @@ public class ReviewReportService {
 
     private final JdbcTemplate jdbc;
     private final SellerScoreService sellerScoreService;
+    private final AuditLogService auditLogService;
 
-    public ReviewReportService(JdbcTemplate jdbc, SellerScoreService sellerScoreService) {
+    public ReviewReportService(JdbcTemplate jdbc, SellerScoreService sellerScoreService,
+                               AuditLogService auditLogService) {
         this.jdbc = jdbc;
         this.sellerScoreService = sellerScoreService;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -37,6 +40,8 @@ public class ReviewReportService {
         } catch (DataIntegrityViolationException ex) {
             throw new BizException(ErrorCode.STATE_CONFLICT, "你已举报过该评价");
         }
+        Long reportId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
+        auditLogService.record(reporterId, "REVIEW_REPORT_SUBMIT", "review_report:" + reportId, "review=" + reviewId);
     }
 
     /**
@@ -59,6 +64,8 @@ public class ReviewReportService {
         jdbc.update("UPDATE review_reports SET status = ?, handled_by = ?, handled_at = NOW() WHERE id = ?",
                 upheld ? "UPHELD" : "REJECTED", handledBy, reportId);
 
+        auditLogService.record(handledBy, "REVIEW_REPORT_ADJUDICATE", "review_report:" + reportId,
+                "review=" + reviewId + ",result=" + (upheld ? "UPHELD" : "REJECTED"));
         if (upheld) {
             Long workerId = jdbc.queryForObject(
                     "SELECT worker_id FROM repair_review WHERE id = ?", Long.class, reviewId);

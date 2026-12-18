@@ -1,6 +1,7 @@
 package com.pms.service;
 
 import com.pms.common.BizException;
+import com.pms.security.OwnershipChecker;
 import com.pms.common.ErrorCode;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -21,15 +22,21 @@ public class RankingConfigService {
 
     private final JdbcTemplate jdbc;
     private final SellerScoreService scoreService;
+    private final AuditLogService auditLogService;
+    private final OwnershipChecker ownershipChecker;
 
-    public RankingConfigService(JdbcTemplate jdbc, SellerScoreService scoreService) {
+    public RankingConfigService(JdbcTemplate jdbc, SellerScoreService scoreService,
+                                AuditLogService auditLogService, OwnershipChecker ownershipChecker) {
         this.jdbc = jdbc;
         this.scoreService = scoreService;
+        this.auditLogService = auditLogService;
+        this.ownershipChecker = ownershipChecker;
     }
 
     /** 手动触发全量重算（运维/演示用）。 */
     public void recalculateAll() {
         scoreService.recalculateAll();
+        auditLogService.record(ownershipChecker.currentUserId(), "RANKING_RECALCULATE", "ranking_config", "手动触发全量重算");
     }
 
     public Map<String, String> list() {
@@ -68,8 +75,7 @@ public class RankingConfigService {
         }
         detail.append('}');
 
-        jdbc.update("INSERT INTO audit_logs (actor_id, action, target, detail_json) VALUES (?, ?, ?, ?)",
-                actorId, "RANKING_CONFIG_UPDATE", "ranking_config", detail.toString());
+        auditLogService.record(actorId, "RANKING_CONFIG_UPDATE", "ranking_config", detail.toString());
 
         scoreService.recalculateAll();
         return list();
