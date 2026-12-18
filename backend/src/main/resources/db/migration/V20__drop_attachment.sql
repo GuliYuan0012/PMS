@@ -1,0 +1,30 @@
+-- ============================================================
+-- V20__drop_attachment.sql  清理从未使用的 attachment 表
+--
+-- 核对结论（2026-12-18）：
+--   * attachment 在当前代码中没有任何 Entity / Repository / JdbcTemplate SQL 引用；
+--     全库检索仅匹配到 PropertyStructureController 响应头里的 "attachment; filename=..."（无关）。
+--   * 业务表 0 行，无任何外键/视图/触发器引用（本项目所有表均不建物理外键）。
+--   * 文档中规划的 /api/attachments 接口从未实现；UploadController 只把图片写入磁盘，不落库。
+--   * 若后续实现附件功能，按原 DDL 重建即可（见下方回滚脚本）。
+--
+-- 回滚脚本（手工执行，Flyway 不支持自动 undo）：
+--   CREATE TABLE attachment (
+--       id            BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+--       biz_type      VARCHAR(20)  NOT NULL COMMENT 'REPAIR_ORDER/ACCEPTANCE/INCIDENT/NOTICE',
+--       biz_id        BIGINT       NOT NULL COMMENT '业务主键（多态）',
+--       file_name     VARCHAR(200) NOT NULL COMMENT '原始文件名',
+--       file_path     VARCHAR(500) NOT NULL COMMENT '相对路径',
+--       content_type  VARCHAR(100) DEFAULT NULL COMMENT 'MIME 类型',
+--       size_bytes    BIGINT       DEFAULT NULL COMMENT '文件大小',
+--       uploader_id   BIGINT       NOT NULL COMMENT '上传人',
+--       created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+--       updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+--       PRIMARY KEY (id),
+--       KEY idx_attachment_biz (biz_type, biz_id),
+--       CONSTRAINT ck_attachment_biz_type CHECK (biz_type IN ('REPAIR_ORDER', 'ACCEPTANCE', 'INCIDENT', 'NOTICE'))
+--   ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '附件';
+--   建完后手工补一条 Flyway 历史记录，或直接重启应用（会自动执行本迁移，可先临时删除本文件）。
+-- ============================================================
+
+DROP TABLE IF EXISTS attachment;
