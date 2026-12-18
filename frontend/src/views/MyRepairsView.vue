@@ -2,16 +2,14 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listRepairOrders, createRepairOrder, cancelRepairOrder } from '@/api/repair'
+import { ORDER_STATUS, label } from '@/utils/labels'
 
 const loading = ref(false)
 const list = ref([])
 const dialog = ref(false)
 const form = reactive({ houseId: 1, category: 'WATER', urgency: 'NORMAL', description: '' })
 
-const statusText = {
-  PENDING: '待受理', ASSIGNED: '已派单', ACCEPTED: '已接单', IN_PROGRESS: '处理中',
-  PENDING_ACCEPT: '待验收', COMPLETED: '已完成', CANCELED: '已撤销', INVALIDATED: '已作废'
-}
+
 const statusType = {
   PENDING: 'warning', ASSIGNED: '', IN_PROGRESS: '', COMPLETED: 'success', CANCELED: 'info'
 }
@@ -68,7 +66,7 @@ onMounted(load)
       <el-table-column prop="description" label="描述" show-overflow-tooltip />
       <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'">{{ statusText[row.status] || row.status }}</el-tag>
+          <el-tag :type="statusType[row.status] || 'info'">{{ label(ORDER_STATUS, row.status) }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="卖家等级" width="110">

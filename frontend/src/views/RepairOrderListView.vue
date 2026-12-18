@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import { listRepairOrders } from '@/api/repair'
+import { ORDER_CATEGORY, ORDER_STATUS, label } from '@/utils/labels'
 
 const loading = ref(false)
 const list = ref([])
@@ -63,7 +64,7 @@ onMounted(load)
     <div v-else class="grid">
       <el-card v-for="item in list" :key="item.id" shadow="hover" class="card">
         <div class="card-head">
-          <span class="title">{{ item.category }}</span>
+          <span class="title">{{ label(ORDER_CATEGORY, item.category) }}</span>
           <el-tag v-if="item.sellerLevel" :type="levelType[item.sellerLevel] || ''" effect="dark" round size="small">
             {{ item.sellerLevel }}
           </el-tag>
@@ -71,7 +72,7 @@ onMounted(load)
         </div>
         <p class="desc">{{ item.description }}</p>
         <div class="meta">
-          <span>状态：{{ item.status }}</span>
+          <span>状态：{{ label(ORDER_STATUS, item.status) }}</span>
           <span>材料费：¥{{ ((item.materialFeeFen || 0) / 100).toFixed(2) }}</span>
         </div>
       </el-card>

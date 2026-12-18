@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { pendingOrders, approveOrder, rejectOrder } from '@/api/admin'
+import { ORDER_CATEGORY, ORDER_URGENCY, label } from '@/utils/labels'
 
 const loading = ref(false)
 const list = ref([])
@@ -67,12 +68,12 @@ onMounted(load)
     <el-table v-loading="loading" :data="list" stripe empty-text="暂无待受理工单">
       <el-table-column prop="id" label="#" width="70" />
       <el-table-column prop="houseId" label="房屋" width="90" />
-      <el-table-column prop="category" label="类别" width="110" />
+      <el-table-column label="类别" width="110"><template #default="{ row }">{{ label(ORDER_CATEGORY, row.category) }}</template></el-table-column>
       <el-table-column prop="description" label="描述" show-overflow-tooltip />
       <el-table-column prop="urgency" label="紧急度" width="110">
         <template #default="{ row }">
           <el-tag :type="row.urgency === 'EMERGENCY' ? 'danger' : row.urgency === 'URGENT' ? 'warning' : 'info'" size="small">
-            {{ row.urgency }}
+            {{ label(ORDER_URGENCY, row.urgency) }}
           </el-tag>
         </template>
       </el-table-column>

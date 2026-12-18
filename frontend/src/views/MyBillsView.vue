@@ -2,12 +2,13 @@
 import { onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { myBills, payBill } from '@/api/bill'
+import { BILL_STATUS, label } from '@/utils/labels'
 
 const loading = ref(false)
 const list = ref([])
 const filter = ref('')
 
-const statusText = { PENDING: '待缴费', PARTIAL: '部分缴纳', PAID: '已缴清', OVERDUE: '已逾期', VOID: '已作废' }
+
 const statusType = { PENDING: 'warning', PARTIAL: 'warning', PAID: 'success', OVERDUE: 'danger', VOID: 'info' }
 
 async function load() {
@@ -61,7 +62,7 @@ onMounted(load)
       <el-table-column prop="dueDate" label="到期日" width="130" />
       <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'">{{ statusText[row.status] || row.status }}</el-tag>
+          <el-tag :type="statusType[row.status] || 'info'">{{ label(BILL_STATUS, row.status) }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="操作">

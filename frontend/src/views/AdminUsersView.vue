@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
+import { USER_STATUS, label } from '@/utils/labels'
 
 const loading = ref(false)
 const list = ref([])
@@ -81,7 +82,7 @@ onMounted(load)
       </el-table-column>
       <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'">{{ row.status }}</el-tag>
+          <el-tag :type="statusType[row.status] || 'info'">{{ label(USER_STATUS, row.status) }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="createdAt" label="注册时间" width="180" />

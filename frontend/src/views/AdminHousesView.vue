@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
+import { CHARGE_TYPE, HOUSE_STATUS, RESIDENT_STATUS, label } from '@/utils/labels'
 
 const tab = ref('houses')
 const loading = ref(false)
@@ -116,7 +117,7 @@ onMounted(() => {
           <el-table-column prop="unit_no" label="单元" width="100" />
           <el-table-column prop="room_no" label="房号" width="110" />
           <el-table-column prop="area" label="面积(㎡)" width="110" />
-          <el-table-column prop="status" label="状态" width="110" />
+          <el-table-column label="状态" width="110"><template #default="{ row }">{{ label(HOUSE_STATUS, row.status) }}</template></el-table-column>
           <el-table-column label="操作">
             <template #default="{ row }">
               <el-button type="primary" link @click="openResidents(row)">住户关系</el-button>
@@ -142,7 +143,7 @@ onMounted(() => {
         <el-table :data="feeItems" stripe empty-text="暂无费用项" style="margin-top: 16px">
           <el-table-column prop="id" label="#" width="70" />
           <el-table-column prop="name" label="名称" />
-          <el-table-column prop="charge_type" label="计费方式" width="130" />
+          <el-table-column label="计费方式" width="130"><template #default="{ row }">{{ label(CHARGE_TYPE, row.charge_type) }}</template></el-table-column>
           <el-table-column label="单价" width="140">
             <template #default="{ row }">¥{{ (row.unit_price_fen / 100).toFixed(2) }}</template>
           </el-table-column>
@@ -189,7 +190,7 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="状态" width="90">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ row.status }}</el-tag>
+            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ label(RESIDENT_STATUS, row.status) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="操作">

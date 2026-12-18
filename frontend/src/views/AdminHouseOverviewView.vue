@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/api/request'
+import { HOUSE_STATUS, label } from '@/utils/labels'
 
 const loading = ref(false)
 const houses = ref([])
@@ -175,7 +176,7 @@ onMounted(loadHouses)
           <div v-for="h in f.houses" :key="h.id" class="room">
             <div class="room-no">{{ h.room_no }}</div>
             <div class="room-area">{{ h.area }} ㎡</div>
-            <el-tag size="small" :type="h.status === 'NORMAL' ? 'success' : 'info'">{{ h.status }}</el-tag>
+            <el-tag size="small" :type="h.status === 'NORMAL' ? 'success' : 'info'">{{ label(HOUSE_STATUS, h.status) }}</el-tag>
           </div>
         </div>
       </el-card>

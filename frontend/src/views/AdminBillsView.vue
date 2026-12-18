@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { paymentList, confirmPayment, rejectPayment } from '@/api/admin'
 import request from '@/api/request'
+import { PAYMENT_CHANNEL, PAYMENT_STATUS, label } from '@/utils/labels'
 
 const loading = ref(false)
 const list = ref([])
@@ -97,10 +98,10 @@ onMounted(load)
       <el-table-column label="金额" width="120">
         <template #default="{ row }">¥{{ ((row.amountFen || 0) / 100).toFixed(2) }}</template>
       </el-table-column>
-      <el-table-column prop="channel" label="渠道" width="110" />
+      <el-table-column label="渠道" width="110"><template #default="{ row }">{{ label(PAYMENT_CHANNEL, row.channel) }}</template></el-table-column>
       <el-table-column label="状态" width="110">
         <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'">{{ row.status }}</el-tag>
+          <el-tag :type="statusType[row.status] || 'info'">{{ label(PAYMENT_STATUS, row.status) }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="createdAt" label="创建时间" width="180" />
