@@ -112,7 +112,13 @@ const routes = [
     name: 'admin-properties',
     component: () => import('@/views/AdminPropertyStructureView.vue'),
     meta: { title: '房产结构', requiresAuth: true, roles: ['ADMIN'] }
-  },  // ===== 系统管理员 =====
+  },  {
+    path: '/admin/dashboard',
+    name: 'admin-dashboard',
+    component: () => import('@/views/DashboardView.vue'),
+    meta: { title: '经营看板', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+  },
+  // ===== 系统管理员 =====
   {
     path: '/admin/users',
     name: 'admin-users',

@@ -21,6 +21,7 @@ const menus = computed(() => {
   }
   if (auth.role === 'STAFF') {
     return [
+      { index: '/admin/dashboard', label: '经营看板' },
       { index: '/admin/orders', label: '工单管理' },
       { index: '/admin/notices', label: '公告管理' },
       { index: '/admin/visitors', label: '访客管理' },
@@ -30,6 +31,8 @@ const menus = computed(() => {
   }
   if (auth.role === 'ADMIN') {
     return [
+      { index: '/admin/dashboard', label: '经营看板' },
+      { index: '/admin/orders', label: '工单管理' },
       { index: '/admin/notices', label: '公告管理' },
       { index: '/admin/visitors', label: '访客管理' },
       { index: '/admin/projects', label: '小区管理' },
