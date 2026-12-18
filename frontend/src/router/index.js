@@ -73,6 +73,11 @@ const routes = [
     name: 'ranking-config',
     component: () => import('@/views/RankingConfigView.vue'),
     meta: { title: '排名配置', requiresAuth: true, roles: ['ADMIN'] }
+  },  {
+    path: '/admin/overview',
+    name: 'admin-overview',
+    component: () => import('@/views/AdminHouseOverviewView.vue'),
+    meta: { title: '房屋总览', requiresAuth: true, roles: ['ADMIN'] }
   },  // ===== 系统管理员 =====
   {
     path: '/admin/users',
