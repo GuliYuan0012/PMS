@@ -33,10 +33,15 @@ const routes = [
     meta: { title: '工单列表', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
   },
   {
+    // 旧的「我的信用」入口改为跳转个人中心，保持旧链接可用
     path: '/me/credit',
-    name: 'my-credit',
-    component: () => import('@/views/MyCreditView.vue'),
-    meta: { title: '我的信用', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
+    redirect: '/me/profile'
+  },
+  {
+    path: '/me/profile',
+    name: 'profile',
+    component: () => import('@/views/ProfileView.vue'),
+    meta: { title: '个人中心', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
   },  // ===== 住户侧 =====
   {
     path: '/my/bills',
