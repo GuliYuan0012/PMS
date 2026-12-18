@@ -5,8 +5,14 @@ const routes = [
   {
     path: '/',
     name: 'home',
-    component: () => import('@/views/HomeView.vue'),
-    meta: { title: '首页' }
+    // 骨架首页已移除：按登录状态与角色直达各自的业务首页
+    redirect: () => {
+      const auth = useAuthStore()
+      if (!auth.isLoggedIn) return '/login'
+      if (auth.role === 'ADMIN') return '/admin/users'
+      if (auth.role === 'STAFF') return '/admin/orders'
+      return '/orders'
+    }
   },
   {
     path: '/login',
