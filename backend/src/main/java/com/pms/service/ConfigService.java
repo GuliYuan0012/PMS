@@ -1,0 +1,248 @@
+package com.pms.service;
+
+import com.pms.common.BizException;
+import com.pms.common.ErrorCode;
+import com.pms.config.ConfigCrypto;
+import jakarta.annotation.PostConstruct;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 系统配置读取工具：启动加载 + 内存缓存 + 修改即时生效 + 加密存储 + 默认值兜底。
+ *
+ * <p>加密项（encrypted=1）在库中存 AES-GCM 密文，缓存中保存明文；管理端列表对加密项返回掩码。
+ */
+@Service
+public class ConfigService {
+
+    private static final Logger log = LoggerFactory.getLogger(ConfigService.class);
+    public static final String MASK = "******";
+
+    private final JdbcTemplate jdbc;
+    private final ConfigCrypto crypto;
+    /** key -> 明文值 */
+    private final Map<String, String> cache = new ConcurrentHashMap<>();
+
+    public ConfigService(JdbcTemplate jdbc, ConfigCrypto crypto) {
+        this.jdbc = jdbc;
+        this.crypto = crypto;
+    }
+
+    /** 启动加载全部配置到缓存。 */
+    @PostConstruct
+    public void load() {
+        reloadAll();
+    }
+
+    @Transactional(readOnly = true)
+    public void reloadAll() {
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(
+                    "select config_key, config_value, encrypted from sys_config");
+            for (Map<String, Object> row : rows) {
+                String key = String.valueOf(row.get("config_key"));
+                boolean enc = isEncrypted(row.get("encrypted"));
+                String stored = row.get("config_value") == null ? "" : String.valueOf(row.get("config_value"));
+                try {
+                    cache.put(key, enc ? crypto.decrypt(stored) : stored);
+                } catch (Exception e) {
+                    log.warn("配置项解密失败（使用默认值兜底）: key={}, err={}", key, e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            // 表不存在/数据库未就绪时不影响启动，读取时走默认值兜底
+            log.warn("加载系统配置失败（将使用默认值兜底）: {}", e.getMessage());
+        }
+    }
+
+    // ---------------- 读取（带默认值兜底） ----------------
+
+    public String get(String key, String defaultValue) {
+        if (key == null) {
+            return defaultValue;
+        }
+        String v = cache.get(key);
+        if (v != null) {
+            return v;
+        }
+        // 缓存未命中：从库补一次（例如其他实例刚修改）
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(
+                    "select config_value, encrypted from sys_config where config_key = ?", key);
+            if (!rows.isEmpty()) {
+                boolean enc = isEncrypted(rows.get(0).get("encrypted"));
+                String stored = String.valueOf(rows.get(0).get("config_value"));
+                String plain = enc ? crypto.decrypt(stored) : stored;
+                cache.put(key, plain);
+                return plain;
+            }
+        } catch (Exception e) {
+            log.warn("读取配置失败（使用默认值）: key={}, err={}", key, e.getMessage());
+        }
+        return defaultValue;
+    }
+
+    public int getInt(String key, int defaultValue) {
+        String v = get(key, null);
+        if (v == null || v.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(v.trim());
+        } catch (NumberFormatException e) {
+            log.warn("配置值不是整数（使用默认值）: key={}, value={}", key, v);
+            return defaultValue;
+        }
+    }
+
+    public long getLong(String key, long defaultValue) {
+        String v = get(key, null);
+        if (v == null || v.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return Long.parseLong(v.trim());
+        } catch (NumberFormatException e) {
+            log.warn("配置值不是长整数（使用默认值）: key={}, value={}", key, v);
+            return defaultValue;
+        }
+    }
+
+    public boolean getBoolean(String key, boolean defaultValue) {
+        String v = get(key, null);
+        if (v == null) {
+            return defaultValue;
+        }
+        return "true".equalsIgnoreCase(v.trim()) || "1".equals(v.trim());
+    }
+
+    // ---------------- 管理端：查询 / 修改 ----------------
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listForAdmin() {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "select id, config_key, config_value, encrypted, description, updated_by, updated_at "
+                        + "from sys_config order by id");
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            out.add(toAdminItem(row));
+        }
+        return out;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> create(String key, String value, String description, Boolean encrypted, Long actorId) {
+        String k = (key == null) ? "" : key.trim();
+        if (!k.matches("[a-zA-Z][a-zA-Z0-9._-]{1,99}")) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "配置键只能由字母/数字/._- 组成，且以字母开头（2~100 位）");
+        }
+        if (value == null || value.isBlank()) {
+            throw new BizException(ErrorCode.PARAM_REQUIRED, "配置值不能为空");
+        }
+        Integer exists = jdbc.queryForObject(
+                "select count(*) from sys_config where config_key = ?", Integer.class, k);
+        if (exists != null && exists > 0) {
+            throw new BizException(ErrorCode.DUPLICATE_SUBMIT, "配置键已存在：" + k);
+        }
+        boolean enc = Boolean.TRUE.equals(encrypted);
+        String stored = enc ? crypto.encrypt(value) : value;
+        jdbc.update("insert into sys_config (config_key, config_value, description, encrypted, updated_by) "
+                + "values (?, ?, ?, ?, ?)", k, stored, blankToNull(description), enc ? 1 : 0, actorId);
+        cache.put(k, value);
+        audit(actorId, "CONFIG_CREATE", k, "encrypted=" + enc + ",valueChanged=true");
+        return adminItem(k);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> update(String key, String value, String description, Boolean encrypted, Long actorId) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "select config_key, config_value, encrypted, description from sys_config where config_key = ?", key);
+        if (rows.isEmpty()) {
+            throw new BizException(ErrorCode.NOT_FOUND, "配置项不存在：" + key);
+        }
+        Map<String, Object> old = rows.get(0);
+        boolean oldEnc = isEncrypted(old.get("encrypted"));
+        String oldStored = String.valueOf(old.get("config_value"));
+        String oldPlain = oldEnc ? crypto.decrypt(oldStored) : oldStored;
+        boolean newEnc = encrypted == null ? oldEnc : encrypted;
+        // value 为空或等于掩码表示“不修改值”（加密项在页面上回显掩码）
+        boolean keepValue = value == null || value.isBlank() || MASK.equals(value);
+        String newPlain = keepValue ? oldPlain : value;
+        String newStored = newEnc ? crypto.encrypt(newPlain) : newPlain;
+        String newDesc = description != null && !description.isBlank() ? description.trim()
+                : (old.get("description") == null ? null : String.valueOf(old.get("description")));
+        jdbc.update("update sys_config set config_value = ?, description = ?, encrypted = ?, updated_by = ?, "
+                + "updated_at = now() where config_key = ?", newStored, newDesc, newEnc ? 1 : 0, actorId, key);
+        // 修改即时生效：直接刷新缓存
+        cache.put(key, newPlain);
+        audit(actorId, "CONFIG_UPDATE", key,
+                "encrypted=" + newEnc + ",valueChanged=" + !newPlain.equals(oldPlain) + ",descriptionChanged="
+                        + !java.util.Objects.equals(newDesc, old.get("description") == null ? null
+                        : String.valueOf(old.get("description"))));
+        return adminItem(key);
+    }
+
+    private Map<String, Object> adminItem(String key) {
+        Map<String, Object> row = jdbc.queryForMap(
+                "select id, config_key, config_value, encrypted, description, updated_by, updated_at "
+                        + "from sys_config where config_key = ?", key);
+        return toAdminItem(row);
+    }
+
+    private Map<String, Object> toAdminItem(Map<String, Object> row) {
+        boolean enc = isEncrypted(row.get("encrypted"));
+        String value;
+        if (enc) {
+            value = MASK;
+        } else {
+            value = row.get("config_value") == null ? "" : String.valueOf(row.get("config_value"));
+        }
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("id", row.get("id"));
+        item.put("configKey", row.get("config_key"));
+        item.put("configValue", value);
+        item.put("encrypted", enc);
+        item.put("description", row.get("description"));
+        item.put("updatedBy", row.get("updated_by"));
+        item.put("updatedAt", row.get("updated_at"));
+        return item;
+    }
+
+    private void audit(Long actorId, String action, String key, String detail) {
+        try {
+            // 复用审计表；直接写库避免与 AuditLogService 形成额外耦合
+            jdbc.update("insert into audit_logs (actor_id, action, target, detail_json) values (?, ?, ?, ?)",
+                    actorId == null ? 0L : actorId, action, "sys_config:" + key,
+                    "{\"note\":\"" + detail.replace("\"", "'") + "\"}");
+        } catch (Exception e) {
+            log.warn("写配置审计失败（已忽略）: key={}, err={}", key, e.getMessage());
+        }
+    }
+
+    /** MySQL TINYINT(1) 在 JDBC 里可能返回 Boolean 或数字，统一处理。 */
+    private boolean isEncrypted(Object v) {
+        if (v == null) {
+            return false;
+        }
+        if (v instanceof Boolean b) {
+            return b;
+        }
+        if (v instanceof Number n) {
+            return n.intValue() == 1;
+        }
+        String s = String.valueOf(v);
+        return "1".equals(s) || "true".equalsIgnoreCase(s);
+    }
+
+    private String blankToNull(String v) {
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+}

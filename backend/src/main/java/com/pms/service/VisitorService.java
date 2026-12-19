@@ -27,15 +27,18 @@ public class VisitorService {
     private final AuditLogService auditLogService;
     private final DataScopeService dataScopeService;
     private final NotificationService notificationService;
+    private final ConfigService configService;
     private final SecureRandom random = new SecureRandom();
 
     public VisitorService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService,
-                           DataScopeService dataScopeService, NotificationService notificationService) {
+                           DataScopeService dataScopeService, NotificationService notificationService,
+                           ConfigService configService) {
         this.jdbc = jdbc;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
         this.dataScopeService = dataScopeService;
         this.notificationService = notificationService;
+        this.configService = configService;
     }
 
     // ---------------- 业主预约 ----------------
@@ -257,9 +260,11 @@ public class VisitorService {
     @Scheduled(cron = "0 0 * * * ?")
     @Transactional(rollbackFor = Exception.class)
     public void expireOverdue() {
+        int expireHours = configService.getInt("visitor.expire-hours", 2);
         int expired = jdbc.update(
                 "update visitor set status = 'EXPIRED' "
-                        + "where status in ('REGISTERED','APPROVED') and visit_at < date_sub(now(), interval 2 hour)");
+                        + "where status in ('REGISTERED','APPROVED') and visit_at < date_sub(now(), interval ? hour)",
+                expireHours);
         if (expired > 0) {
             // 定时任务无登录上下文，审计记录归属到超管账号（1 = DataSeeder 超管约定 id）
             auditLogService.record(1L, "VISITOR_EXPIRE", "visitor", "expired=" + expired);

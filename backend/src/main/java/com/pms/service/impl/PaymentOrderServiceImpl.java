@@ -11,6 +11,7 @@ import com.pms.repository.PaymentRepository;
 import com.pms.repository.ResidentRepository;
 import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
+import com.pms.service.ConfigService;
 import com.pms.service.PaymentOrderService;
 import com.pms.service.AuditLogService;
 import com.pms.service.PaymentStatusMachine;
@@ -43,6 +44,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     private final ResidentRepository residentRepository;
     private final AuditLogService auditLogService;
     private final DataScopeService dataScopeService;
+    private final ConfigService configService;
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
@@ -53,7 +55,8 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
                                    OwnershipChecker ownershipChecker,
                                    ResidentRepository residentRepository,
                                    AuditLogService auditLogService,
-                                   DataScopeService dataScopeService) {
+                                   DataScopeService dataScopeService,
+                                   ConfigService configService) {
         this.paymentRepository = paymentRepository;
         this.billRepository = billRepository;
         this.statusMachine = statusMachine;
@@ -61,6 +64,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         this.residentRepository = residentRepository;
         this.auditLogService = auditLogService;
         this.dataScopeService = dataScopeService;
+        this.configService = configService;
     }
 
     @Override
@@ -213,11 +217,12 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public int expireStale() {
-        LocalDateTime before = LocalDateTime.now().minusHours(48);
+        int expireHours = configService.getInt("payment.expire-hours", 48);
+        LocalDateTime before = LocalDateTime.now().minusHours(expireHours);
         List<Payment> stale = paymentRepository.findByStatusAndCreatedAtBefore(PaymentStatusMachine.PENDING, before);
         for (Payment payment : stale) {
             payment.setStatus(PaymentStatusMachine.CANCELED);
-            payment.setRemark("超过 48 小时未确认，系统自动取消");
+            payment.setRemark("超过 " + expireHours + " 小时未确认，系统自动取消");
             paymentRepository.save(payment);
         }
         if (!stale.isEmpty()) {

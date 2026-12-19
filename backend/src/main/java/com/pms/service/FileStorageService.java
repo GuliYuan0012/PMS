@@ -30,9 +30,11 @@ public class FileStorageService {
     private static final long MAX_SIZE = 2L * 1024 * 1024;
 
     private final Path root;
+    private final ConfigService configService;
 
-    public FileStorageService(@Value("${app.upload-dir:./uploads}") String uploadDir) {
+    public FileStorageService(@Value("${app.upload-dir:./uploads}") String uploadDir, ConfigService configService) {
         this.root = Paths.get(uploadDir).toAbsolutePath().normalize();
+        this.configService = configService;
     }
 
     /**
@@ -42,8 +44,9 @@ public class FileStorageService {
         if (file == null || file.isEmpty()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "文件不能为空");
         }
-        if (file.getSize() > MAX_SIZE) {
-            throw new BizException(ErrorCode.BUSINESS_RULE, "图片不能超过 2MB");
+        long maxSize = configService.getLong("upload.max-size-bytes", MAX_SIZE);
+        if (file.getSize() > maxSize) {
+            throw new BizException(ErrorCode.BUSINESS_RULE, "图片不能超过 " + (maxSize / (1024 * 1024)) + "MB");
         }
         String original = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
         String ext = extOf(original);

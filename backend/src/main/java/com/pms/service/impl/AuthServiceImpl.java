@@ -13,6 +13,7 @@ import com.pms.security.JwtTokenProvider;
 import com.pms.security.OwnershipChecker;
 import com.pms.security.UserPrincipal;
 import com.pms.service.AuditLogService;
+import com.pms.service.ConfigService;
 import com.pms.service.AuthService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -50,19 +51,22 @@ public class AuthServiceImpl implements AuthService {
     private final JwtTokenProvider tokenProvider;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
+    private final ConfigService configService;
 
     public AuthServiceImpl(SysUserRepository userRepository,
                            RolePermissionRepository permissionRepository,
                            PasswordEncoder passwordEncoder,
                            JwtTokenProvider tokenProvider,
                            OwnershipChecker ownershipChecker,
-                           AuditLogService auditLogService) {
+                           AuditLogService auditLogService,
+                           ConfigService configService) {
         this.userRepository = userRepository;
         this.permissionRepository = permissionRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenProvider = tokenProvider;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
+        this.configService = configService;
     }
 
     @Override
@@ -90,20 +94,24 @@ public class AuthServiceImpl implements AuthService {
         SysUser user = userRepository.findByPhone(request.phone())
                 .orElseThrow(() -> new BizException(ErrorCode.UNAUTHORIZED, LOGIN_FAILED));
 
-        // 锁定期内直接拒绝（连续失败 5 次，锁定 10 分钟）
+        // 防刷参数来自 sys_config（修改即时生效），代码常量仅作默认值兜底
+        int maxFailures = configService.getInt("security.login.max-failures", MAX_FAILURES);
+        int lockMinutes = configService.getInt("security.login.lock-minutes", LOCK_MINUTES);
+
+        // 锁定期内直接拒绝
         if (user.getLockedUntil() != null
                 && user.getLockedUntil().isAfter(java.time.LocalDateTime.now())) {
             log.warn("登录被拒（账号锁定中）: phone={}", request.phone());
             auditLogService.record(user.getId(), "LOGIN_FAIL", "sys_user:" + user.getId(), "账号锁定中");
-            throw new BizException(ErrorCode.ACCOUNT_DISABLED, "账号已锁定，请 10 分钟后再试");
+            throw new BizException(ErrorCode.ACCOUNT_DISABLED, "账号已锁定，请 " + lockMinutes + " 分钟后再试");
         }
 
         // 账号不存在与密码错误返回同一句，避免被用来探测账号
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             int failed = (user.getFailedAttempts() == null ? 0 : user.getFailedAttempts()) + 1;
-            if (failed >= MAX_FAILURES) {
+            if (failed >= maxFailures) {
                 user.setFailedAttempts(0);
-                user.setLockedUntil(java.time.LocalDateTime.now().plusMinutes(LOCK_MINUTES));
+                user.setLockedUntil(java.time.LocalDateTime.now().plusMinutes(lockMinutes));
                 log.warn("登录失败达上限，锁定账号: phone={}", request.phone());
             } else {
                 user.setFailedAttempts(failed);

@@ -56,6 +56,7 @@ const menus = computed(() => {
       { index: '/admin/overview', label: '房屋总览' },
       { index: '/admin/houses', label: '基础数据' },
       { index: '/admin/permissions', label: '权限配置' },
+      { index: '/admin/configs', label: '系统配置' },
       { index: '/admin/invoices', label: '发票管理' },
       { index: '/admin/ranking-config', label: '排名配置' },
       { index: '/admin/finance-report', label: '财务报表' },

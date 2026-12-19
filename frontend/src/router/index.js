@@ -172,6 +172,12 @@ const routes = [
     component: () => import('@/views/FinanceReportView.vue'),
     meta: { title: '财务报表', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
+  {
+    path: '/admin/configs',
+    name: 'admin-configs',
+    component: () => import('@/views/AdminConfigView.vue'),
+    meta: { title: '系统配置', requiresAuth: true, roles: ['ADMIN'] }
+  },
   // ===== 系统管理员 =====
   {
     path: '/admin/users',

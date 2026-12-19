@@ -56,7 +56,7 @@ public class LeaseController {
 
     @GetMapping("/contracts/expiring")
     @PreAuthorize("hasAuthority('lease:read')")
-    public ApiResponse<List<Map<String, Object>>> expiring(@RequestParam(required = false, defaultValue = "30") Integer days) {
+    public ApiResponse<List<Map<String, Object>>> expiring(@RequestParam(required = false) Integer days) {
         return ApiResponse.ok(service.expiring(days));
     }
 

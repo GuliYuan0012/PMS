@@ -33,16 +33,18 @@ public class LeaseService {
     private final AuditLogService auditLogService;
     private final BillAdminService billAdminService;
     private final NotificationService notificationService;
+    private final ConfigService configService;
 
     public LeaseService(JdbcTemplate jdbc, DataScopeService dataScopeService, OwnershipChecker ownershipChecker,
                         AuditLogService auditLogService, BillAdminService billAdminService,
-                        NotificationService notificationService) {
+                        NotificationService notificationService, ConfigService configService) {
         this.jdbc = jdbc;
         this.dataScopeService = dataScopeService;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
         this.billAdminService = billAdminService;
         this.notificationService = notificationService;
+        this.configService = configService;
     }
 
     // ---------------- 查询 ----------------
@@ -114,7 +116,8 @@ public class LeaseService {
     /** 到期前 30 天提醒列表。 */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> expiring(Integer days) {
-        int d = days == null || days < 1 ? REMIND_DAYS : Math.min(days, 365);
+        int configured = configService.getInt("lease.expiry-remind-days", REMIND_DAYS);
+        int d = days == null || days < 1 ? Math.min(Math.max(configured, 1), 365) : Math.min(days, 365);
         StringBuilder sql = new StringBuilder(
                 "select c.id, c.project_id, p.name as project_name, c.house_id, h.building_no, h.room_no, "
                         + "c.lessor_name, c.lessee_resident_id, u.real_name as lessee_name, u.phone as lessee_phone, "
@@ -254,7 +257,7 @@ public class LeaseService {
             auditLogService.record(ownershipChecker.currentUserId(), "LEASE_AUTO_EXPIRE", "lease_contract:" + cid, "");
             notifyLessee(cid, "租赁合同已到期", "合同 #" + cid + " 已到期，房屋已释放，请及时办理续签或退租", cid);
         }
-        List<Map<String, Object>> due = expiring(REMIND_DAYS);
+        List<Map<String, Object>> due = expiring(null);
         for (Map<String, Object> c : due) {
             auditLogService.record(ownershipChecker.currentUserId(), "LEASE_EXPIRY_REMIND",
                     "lease_contract:" + c.get("id"), "endDate=" + c.get("end_date"));
