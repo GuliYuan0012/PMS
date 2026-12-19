@@ -16,6 +16,7 @@ const menus = computed(() => {
       { index: '/visitors', label: '访客预约' },
       { index: '/my/bills', label: '我的账单' },
       { index: '/my/repairs', label: '我的报修' },
+      { index: '/invoices', label: '我的发票' },
       { index: '/me/profile', label: '个人中心' }
     ]
   }
@@ -31,6 +32,7 @@ const menus = computed(() => {
       { index: '/admin/keys', label: '钥匙管理' },
       { index: '/admin/renovations', label: '装修备案' },
       { index: '/admin/bills', label: '费用管理' },
+      { index: '/admin/invoices', label: '发票管理' },
       { index: '/me/profile', label: '个人中心' }
     ]
   }
@@ -51,6 +53,7 @@ const menus = computed(() => {
       { index: '/admin/overview', label: '房屋总览' },
       { index: '/admin/houses', label: '基础数据' },
       { index: '/admin/permissions', label: '权限配置' },
+      { index: '/admin/invoices', label: '发票管理' },
       { index: '/admin/ranking-config', label: '排名配置' },
       { index: '/me/profile', label: '个人中心' }
     ]
