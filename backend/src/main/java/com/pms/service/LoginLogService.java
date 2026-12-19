@@ -13,6 +13,9 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -30,10 +33,14 @@ public class LoginLogService {
 
     private final JdbcTemplate jdbc;
     private final ClientIpResolver ipResolver;
+    /** 独立事务：登录失败/锁定会使登录事务回滚，登录日志仍需落库 */
+    private final TransactionTemplate tx;
 
-    public LoginLogService(JdbcTemplate jdbc, ClientIpResolver ipResolver) {
+    public LoginLogService(JdbcTemplate jdbc, ClientIpResolver ipResolver, PlatformTransactionManager txManager) {
         this.jdbc = jdbc;
         this.ipResolver = ipResolver;
+        this.tx = new TransactionTemplate(txManager);
+        this.tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /** 记录一次登录结果；任何异常只记 warn，不影响登录主流程。 */
@@ -48,8 +55,11 @@ public class LoginLogService {
                 String h = req.getHeader("User-Agent");
                 ua = h == null ? "" : h;
             }
-            jdbc.update("insert into login_log (user_id, phone, ip, user_agent, result, reason) values (?, ?, ?, ?, ?, ?)",
-                    userId, truncate(phone, 20), truncate(ip, 64), truncate(ua, 500), result, truncate(reason, 200));
+            final String fIp = ip;
+            final String fUa = ua;
+            tx.executeWithoutResult(status -> jdbc.update(
+                    "insert into login_log (user_id, phone, ip, user_agent, result, reason) values (?, ?, ?, ?, ?, ?)",
+                    userId, truncate(phone, 20), truncate(fIp, 64), truncate(fUa, 500), result, truncate(reason, 200)));
         } catch (Exception ex) {
             log.warn("写登录日志失败（已忽略，不影响登录）: phone={}, result={}, err={}",
                     phone, result, ex.getMessage());

@@ -93,7 +93,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(noRollbackFor = BizException.class)
     public LoginResponse login(LoginRequest request) {
         SysUser user = userRepository.findByPhone(request.phone()).orElse(null);
         if (user == null) {
