@@ -166,6 +166,12 @@ const routes = [
     component: () => import('@/views/AdminRenovationView.vue'),
     meta: { title: '装修备案', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
+  {
+    path: '/admin/finance-report',
+    name: 'admin-finance-report',
+    component: () => import('@/views/FinanceReportView.vue'),
+    meta: { title: '财务报表', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+  },
   // ===== 系统管理员 =====
   {
     path: '/admin/users',

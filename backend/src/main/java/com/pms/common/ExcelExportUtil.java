@@ -95,4 +95,65 @@ public final class ExcelExportUtil {
             workbook.close();
         }
     }
+
+    /** 多工作表导出数据（聚合报表数据量小，rows 已在内存中）。 */
+    public record SheetData(String name, String[] headers, List<String[]> rows) {
+    }
+
+    /**
+     * 多工作表导出（财务报表等固定结构报表）。文件名同样带时间戳。
+     *
+     * @return 各工作表数据行总和（不含表头）
+     */
+    public static int exportSheets(HttpServletResponse response, String filePrefix, List<SheetData> sheets)
+            throws IOException {
+        String fileName = filePrefix + "_" + LocalDateTime.now().format(TS) + ".xlsx";
+        SXSSFWorkbook workbook = new SXSSFWorkbook(200);
+        try {
+            workbook.setCompressTempFiles(true);
+            int total = 0;
+            int sheetIndex = 0;
+            for (SheetData data : sheets) {
+                Sheet sheet = workbook.createSheet(safeSheetName(data.name(), sheetIndex++, workbook));
+                Row head = sheet.createRow(0);
+                for (int i = 0; i < data.headers().length; i++) {
+                    head.createCell(i).setCellValue(data.headers()[i]);
+                }
+                int rowNum = 1;
+                for (String[] cells : data.rows()) {
+                    Row row = sheet.createRow(rowNum++);
+                    for (int c = 0; c < cells.length; c++) {
+                        row.createCell(c).setCellValue(cells[c] == null ? "" : cells[c]);
+                    }
+                    total++;
+                }
+            }
+            response.setContentType(CONTENT_TYPE);
+            response.setHeader("Content-Disposition", "attachment; filename=\"" + fileName + "\"");
+            response.setHeader("X-Export-Filename", URLEncoder.encode(fileName, StandardCharsets.UTF_8));
+            response.setHeader("X-Export-Rows", String.valueOf(total));
+            try (OutputStream out = response.getOutputStream()) {
+                workbook.write(out);
+                out.flush();
+            }
+            return total;
+        } finally {
+            workbook.dispose();
+            workbook.close();
+        }
+    }
+
+    private static String safeSheetName(String name, int index, SXSSFWorkbook workbook) {
+        String n = (name == null || name.isBlank()) ? "Sheet" + (index + 1)
+                : name.replaceAll("[\\\\/?*\\[\\]:]", "_");
+        if (n.length() > 31) {
+            n = n.substring(0, 31);
+        }
+        String base = n;
+        int k = 1;
+        while (workbook.getSheet(n) != null) {
+            n = (base.length() > 28 ? base.substring(0, 28) : base) + "_" + (++k);
+        }
+        return n;
+    }
 }

@@ -34,6 +34,7 @@ const menus = computed(() => {
       { index: '/admin/renovations', label: '装修备案' },
       { index: '/admin/bills', label: '费用管理' },
       { index: '/admin/invoices', label: '发票管理' },
+      { index: '/admin/finance-report', label: '财务报表' },
       { index: '/messages', label: '消息中心' },
       { index: '/me/profile', label: '个人中心' }
     ]
@@ -57,6 +58,7 @@ const menus = computed(() => {
       { index: '/admin/permissions', label: '权限配置' },
       { index: '/admin/invoices', label: '发票管理' },
       { index: '/admin/ranking-config', label: '排名配置' },
+      { index: '/admin/finance-report', label: '财务报表' },
       { index: '/messages', label: '消息中心' },
       { index: '/me/profile', label: '个人中心' }
     ]
