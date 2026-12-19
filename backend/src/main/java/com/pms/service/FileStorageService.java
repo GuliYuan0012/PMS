@@ -60,7 +60,9 @@ public class FileStorageService {
         }
 
         String name = UUID.randomUUID().toString().replace("-", "") + "." + ext;
-        Path dir = root.resolve("repair");
+        // 存储路径不可预测：repair/<随机8位子目录>/<UUID>.<ext>
+        String seg = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        Path dir = root.resolve("repair").resolve(seg);
         try {
             Files.createDirectories(dir);
             try (InputStream in = file.getInputStream()) {
@@ -70,9 +72,14 @@ public class FileStorageService {
             log.error("保存图片失败", ex);
             throw new BizException(ErrorCode.SERVICE_UNAVAILABLE, "图片保存失败");
         }
-        String url = "/uploads/repair/" + name;
+        String url = "/uploads/repair/" + seg + "/" + name;
         log.info("图片已保存: {} ({} bytes)", url, file.getSize());
         return new SavedFile(url, name, file.getSize(), file.getContentType());
+    }
+
+    /** 上传根目录（供孤儿文件清理使用）。 */
+    public Path root() {
+        return root;
     }
 
     private String extOf(String filename) {
