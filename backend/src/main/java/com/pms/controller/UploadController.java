@@ -22,7 +22,7 @@ public class UploadController {
     }
 
     @PostMapping("/image")
-    @PreAuthorize("hasAuthority('order:submit') or hasAuthority('inspection:manage')")
+    @PreAuthorize("hasAuthority('order:submit') or hasAuthority('inspection:manage') or hasAuthority('lease:manage')")
     public ApiResponse<UploadResponse> uploadImage(@RequestParam("file") MultipartFile file) {
         FileStorageService.SavedFile saved = storageService.save(file);
         return ApiResponse.ok(new UploadResponse(saved.url(), saved.fileName(), saved.size(), saved.contentType()));

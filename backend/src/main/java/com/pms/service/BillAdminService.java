@@ -90,6 +90,12 @@ public class BillAdminService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> generateForHouse(String period, Long feeItemId, Long houseId) {
+        return generateForHouse(period, feeItemId, houseId, null);
+    }
+
+    /** 同上，但允许覆盖金额（例如按合同租金出账）。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> generateForHouse(String period, Long feeItemId, Long houseId, Long amountFenOverride) {
         if (period == null || !period.matches("\\d{4}-(0[1-9]|1[0-2])")) {
             throw new BizException(ErrorCode.PARAM_INVALID, "账期格式必须是 YYYY-MM");
         }
@@ -110,26 +116,26 @@ public class BillAdminService {
         String chargeType = (String) feeRows.get(0).get("charge_type");
         long unitPrice = ((Number) feeRows.get(0).get("unit_price_fen")).longValue();
         BigDecimal area = (BigDecimal) houseRows.get(0).get("area");
-        boolean created = insertBillIfAbsent(houseId, area, feeItemId, period, unitPrice, chargeType);
+        boolean created = insertBillIfAbsent(houseId, area, feeItemId, period, unitPrice, chargeType, amountFenOverride);
         auditLogService.record(ownershipChecker.currentUserId(), "BILL_GENERATE_SINGLE",
                 "house:" + houseId + ",period:" + period, "feeItem=" + feeItemId + ",created=" + created);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("period", period);
         result.put("houseId", houseId);
         result.put("created", created);
-        result.put("amountFen", amountFor(chargeType, unitPrice, area));
+        result.put("amountFen", amountFenOverride != null ? amountFenOverride : amountFor(chargeType, unitPrice, area));
         return result;
     }
 
     private boolean insertBillIfAbsent(Long houseId, BigDecimal area, Long feeItemId, String period,
-                                       long unitPrice, String chargeType) {
+                                       long unitPrice, String chargeType, Long amountFenOverride) {
         Integer exists = jdbc.queryForObject(
                 "select count(*) from bill where house_id = ? and fee_item_id = ? and period = ? "
                         + "and status not in ('VOID')", Integer.class, houseId, feeItemId, period);
         if (exists != null && exists > 0) {
             return false;
         }
-        long amount = amountFor(chargeType, unitPrice, area);
+        long amount = amountFenOverride != null ? amountFenOverride : amountFor(chargeType, unitPrice, area);
         jdbc.update("insert into bill (house_id, fee_item_id, `period`, amount_fen, paid_fen, snapshot_area, "
                         + "snapshot_price_fen, due_date, status) "
                         + "values (?, ?, ?, ?, 0, ?, ?, last_day(concat(?, '-01')), 'PENDING')",

@@ -130,6 +130,12 @@ const routes = [
     component: () => import('@/views/AdminInspectionView.vue'),
     meta: { title: '巡检管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
+  {
+    path: '/admin/leases',
+    name: 'admin-leases',
+    component: () => import('@/views/AdminLeaseView.vue'),
+    meta: { title: '租赁合同', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+  },
   // ===== 系统管理员 =====
   {
     path: '/admin/users',
