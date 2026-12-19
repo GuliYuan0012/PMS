@@ -41,6 +41,8 @@ app:
       max-failures: 5
       lock-minutes: 10
       lock-enabled: true
+    # 可信代理（只有来自这些地址的请求才信任 X-Forwarded-For / X-Real-IP）
+    trusted-proxies: ${TRUSTED_PROXIES:127.0.0.1,::1,0:0:0:0:0:0:0:1}
   request:
     max-body-bytes: 102400
   upload-dir: ${APP_UPLOAD_DIR:./uploads}

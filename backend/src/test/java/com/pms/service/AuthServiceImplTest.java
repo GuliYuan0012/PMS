@@ -58,7 +58,8 @@ class AuthServiceImplTest {
                         org.mockito.ArgumentMatchers.anyInt()))
                 .thenAnswer(inv -> inv.getArgument(1));
         authService = new AuthServiceImpl(userRepository, permissionRepository, passwordEncoder, tokenProvider, ownershipChecker,
-                org.mockito.Mockito.mock(com.pms.service.AuditLogService.class), configService);
+                org.mockito.Mockito.mock(com.pms.service.AuditLogService.class), configService,
+                org.mockito.Mockito.mock(com.pms.service.LoginLogService.class));
     }
 
     private SysUser user(String phone, String rawPassword, String status) {

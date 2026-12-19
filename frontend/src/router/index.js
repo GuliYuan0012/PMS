@@ -178,6 +178,12 @@ const routes = [
     component: () => import('@/views/AdminConfigView.vue'),
     meta: { title: '系统配置', requiresAuth: true, roles: ['ADMIN'] }
   },
+  {
+    path: '/admin/login-logs',
+    name: 'admin-login-logs',
+    component: () => import('@/views/AdminLoginLogView.vue'),
+    meta: { title: '登录日志', requiresAuth: true, roles: ['ADMIN'] }
+  },
   // ===== 系统管理员 =====
   {
     path: '/admin/users',

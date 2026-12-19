@@ -14,6 +14,7 @@ import com.pms.security.OwnershipChecker;
 import com.pms.security.UserPrincipal;
 import com.pms.service.AuditLogService;
 import com.pms.service.ConfigService;
+import com.pms.service.LoginLogService;
 import com.pms.service.AuthService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -52,6 +53,7 @@ public class AuthServiceImpl implements AuthService {
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
     private final ConfigService configService;
+    private final LoginLogService loginLogService;
 
     public AuthServiceImpl(SysUserRepository userRepository,
                            RolePermissionRepository permissionRepository,
@@ -59,7 +61,8 @@ public class AuthServiceImpl implements AuthService {
                            JwtTokenProvider tokenProvider,
                            OwnershipChecker ownershipChecker,
                            AuditLogService auditLogService,
-                           ConfigService configService) {
+                           ConfigService configService,
+                           LoginLogService loginLogService) {
         this.userRepository = userRepository;
         this.permissionRepository = permissionRepository;
         this.passwordEncoder = passwordEncoder;
@@ -67,6 +70,7 @@ public class AuthServiceImpl implements AuthService {
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
         this.configService = configService;
+        this.loginLogService = loginLogService;
     }
 
     @Override
@@ -91,8 +95,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public LoginResponse login(LoginRequest request) {
-        SysUser user = userRepository.findByPhone(request.phone())
-                .orElseThrow(() -> new BizException(ErrorCode.UNAUTHORIZED, LOGIN_FAILED));
+        SysUser user = userRepository.findByPhone(request.phone()).orElse(null);
+        if (user == null) {
+            // 登录日志只记手机号（用户名），绝不记录密码
+            loginLogService.record(null, request.phone(), "FAIL", "账号不存在");
+            throw new BizException(ErrorCode.UNAUTHORIZED, LOGIN_FAILED);
+        }
 
         // 防刷参数来自 sys_config（修改即时生效），代码常量仅作默认值兜底
         int maxFailures = configService.getInt("security.login.max-failures", MAX_FAILURES);
@@ -103,6 +111,7 @@ public class AuthServiceImpl implements AuthService {
                 && user.getLockedUntil().isAfter(java.time.LocalDateTime.now())) {
             log.warn("登录被拒（账号锁定中）: phone={}", request.phone());
             auditLogService.record(user.getId(), "LOGIN_FAIL", "sys_user:" + user.getId(), "账号锁定中");
+            loginLogService.record(user.getId(), request.phone(), "LOCKED", "账号锁定中");
             throw new BizException(ErrorCode.ACCOUNT_DISABLED, "账号已锁定，请 " + lockMinutes + " 分钟后再试");
         }
 
@@ -119,11 +128,15 @@ public class AuthServiceImpl implements AuthService {
             }
             userRepository.save(user);
             auditLogService.record(user.getId(), "LOGIN_FAIL", "sys_user:" + user.getId(), "密码错误");
+            boolean lockedNow = failed >= maxFailures;
+            loginLogService.record(user.getId(), request.phone(), lockedNow ? "LOCKED" : "FAIL",
+                    lockedNow ? "连续失败达上限，账号已锁定" : "密码错误");
             throw new BizException(ErrorCode.UNAUTHORIZED, LOGIN_FAILED);
         }
         if (!"ACTIVE".equals(user.getStatus())) {
             log.warn("登录被拒（账号状态={}）: phone={}", user.getStatus(), request.phone());
             auditLogService.record(user.getId(), "LOGIN_FAIL", "sys_user:" + user.getId(), "账号状态=" + user.getStatus());
+            loginLogService.record(user.getId(), request.phone(), "FAIL", "账号已禁用");
             throw new BizException(ErrorCode.ACCOUNT_DISABLED, "账号已被禁用，请联系管理员");
         }
 
@@ -138,6 +151,7 @@ public class AuthServiceImpl implements AuthService {
         String token = tokenProvider.createToken(principal);
         log.info("登录成功: id={}, phone={}, userType={}", user.getId(), user.getPhone(), user.getUserType());
         auditLogService.record(user.getId(), "LOGIN_SUCCESS", "sys_user:" + user.getId(), "phone=" + user.getPhone());
+        loginLogService.record(user.getId(), user.getPhone(), "SUCCESS", "登录成功");
         return new LoginResponse(token, "Bearer", tokenProvider.getExpireSeconds(), toUserInfo(user));
     }
 
