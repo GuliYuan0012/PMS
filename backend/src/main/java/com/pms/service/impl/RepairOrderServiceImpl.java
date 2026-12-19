@@ -16,6 +16,7 @@ import com.pms.repository.ResidentRepository;
 import com.pms.repository.SysUserRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.AuditLogService;
+import com.pms.service.FlowEngine;
 import com.pms.security.DataScopeService;
 import com.pms.service.NotificationService;
 import com.pms.service.OrderStatusMachine;
@@ -58,6 +59,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     private final OrderStatusMachine statusMachine;
     private final OwnershipChecker ownershipChecker;
     private final JdbcTemplate jdbc;
+    private final FlowEngine flowEngine;
     private final DataScopeService dataScopeService;
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
@@ -72,7 +74,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
                                   JdbcTemplate jdbc,
                                   DataScopeService dataScopeService,
                                   AuditLogService auditLogService,
-                                  NotificationService notificationService) {
+                                  NotificationService notificationService, FlowEngine flowEngine) {
         this.orderRepository = orderRepository;
         this.logRepository = logRepository;
         this.residentRepository = residentRepository;
@@ -81,6 +83,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         this.statusMachine = statusMachine;
         this.ownershipChecker = ownershipChecker;
         this.jdbc = jdbc;
+        this.flowEngine = flowEngine;
         this.dataScopeService = dataScopeService;
         this.auditLogService = auditLogService;
         this.notificationService = notificationService;
@@ -106,7 +109,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         order.setSource("RESIDENT");
         order.setStatus(OrderStatusMachine.PENDING);
         RepairOrder saved = orderRepository.save(order);
-        writeLog(saved.getId(), OrderStatusMachine.SUBMIT, null, OrderStatusMachine.PENDING, userId, "提交报修");
+        flowEngine.transition("REPAIR_ORDER", saved.getId(), "", OrderStatusMachine.SUBMIT, "提交报修");
         auditLogService.record(userId, "ORDER_CREATE", "repair_order:" + saved.getId(), "category=" + request.category());
         return toResponse(saved);
     }
@@ -127,7 +130,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         // 走与住户报修相同的入口：创建即 PENDING（状态机表之外的初始状态）
         order.setStatus(OrderStatusMachine.PENDING);
         RepairOrder saved = orderRepository.saveAndFlush(order);
-        writeLog(saved.getId(), OrderStatusMachine.SUBMIT, null, OrderStatusMachine.PENDING, operatorId, "巡检异常自动生成");
+        flowEngine.transitionAs("REPAIR_ORDER", saved.getId(), "", OrderStatusMachine.SUBMIT, "STAFF", operatorId, "巡检异常自动生成");
         auditLogService.record(operatorId, "ORDER_CREATE_FROM_INSPECTION", "repair_order:" + saved.getId(),
                 "category=" + category + ",house=" + houseId);
         return toResponse(saved);
@@ -219,7 +222,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     public RepairOrderResponse approve(Long id, Long assigneeId) {
         RepairOrder order = load(id);
         String from = order.getStatus();
-        String to = statusMachine.next(from, OrderStatusMachine.ASSIGN);
+        String to = flowEngine.transition("REPAIR_ORDER", id, from, OrderStatusMachine.ASSIGN, "审核通过，派单");
 
         Long operator = ownershipChecker.currentUserId();
         Long targetAssignee = assigneeId == null ? operator : assigneeId;
@@ -233,7 +236,6 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         if (affected == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
-        writeLog(id, OrderStatusMachine.ASSIGN, from, to, operator, "审核通过，派单");
         auditLogService.record(operator, "ORDER_APPROVE", "repair_order:" + id, "派单给 " + targetAssignee);
         RepairOrder approved = load(id);
         notificationService.notify(approved.getCreatorId(), "ORDER", "报修工单已派单",
@@ -249,12 +251,11 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         }
         RepairOrder order = load(id);
         String from = order.getStatus();
-        String to = statusMachine.next(from, OrderStatusMachine.INVALIDATE);
+        String to = flowEngine.transition("REPAIR_ORDER", id, from, OrderStatusMachine.INVALIDATE, "审核驳回：" + reason);
         int affected = orderRepository.transitStatus(id, from, to, order.getAssigneeId());
         if (affected == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
-        writeLog(id, OrderStatusMachine.INVALIDATE, from, to, ownershipChecker.currentUserId(), "审核驳回：" + reason);
         auditLogService.record(ownershipChecker.currentUserId(), "ORDER_REJECT", "repair_order:" + id, reason);
         RepairOrder rejected = load(id);
         notificationService.notify(rejected.getCreatorId(), "ORDER", "报修工单被驳回",
@@ -268,12 +269,11 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         RepairOrder order = load(id);
         ownershipChecker.assertOwner(order.getCreatorId());
         String from = order.getStatus();
-        String to = statusMachine.next(from, OrderStatusMachine.CANCEL);
+        String to = flowEngine.transition("REPAIR_ORDER", id, from, OrderStatusMachine.CANCEL, "住户撤销");
         int affected = orderRepository.transitStatus(id, from, to, order.getAssigneeId());
         if (affected == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
-        writeLog(id, OrderStatusMachine.CANCEL, from, to, ownershipChecker.currentUserId(), "住户撤销");
         auditLogService.record(ownershipChecker.currentUserId(), "ORDER_CANCEL", "repair_order:" + id, "from=" + from + ",to=" + to);
         return toResponse(load(id));
     }

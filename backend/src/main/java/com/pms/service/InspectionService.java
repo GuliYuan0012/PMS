@@ -29,6 +29,7 @@ public class InspectionService {
     private static final String IMG_PATH = "^/uploads/[A-Za-z0-9_./-]+$";
 
     private final JdbcTemplate jdbc;
+    private final FlowEngine flowEngine;
     private final DataScopeService dataScopeService;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
@@ -37,8 +38,9 @@ public class InspectionService {
 
     public InspectionService(JdbcTemplate jdbc, DataScopeService dataScopeService,
                              OwnershipChecker ownershipChecker, AuditLogService auditLogService,
-                             RepairOrderService repairOrderService, FileService fileService) {
+                             RepairOrderService repairOrderService, FileService fileService, FlowEngine flowEngine) {
         this.jdbc = jdbc;
+        this.flowEngine = flowEngine;
         this.dataScopeService = dataScopeService;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
@@ -161,7 +163,13 @@ public class InspectionService {
     public void deletePlan(Long id) {
         Map<String, Object> plan = planDetail(id);
         // 计划删除时，未完成的任务一并取消，避免留下孤儿任务
-        jdbc.update("update inspection_order set status = 'CANCELED', remark = '计划已删除' "
+        List<Map<String, Object>> openTasks = jdbc.queryForList(
+                "select id, status from inspection_order where plan_id = ? and status in ('PENDING','IN_PROGRESS')", id);
+        for (Map<String, Object> t : openTasks) {
+            flowEngine.transition("INSPECTION_TASK", ((Number) t.get("id")).longValue(),
+                    String.valueOf(t.get("status")), "CANCEL", "计划删除");
+        }
+        jdbc.update("update inspection_order set status = 'CANCELED', remark = '计划删除' "
                 + "where plan_id = ? and status in ('PENDING','IN_PROGRESS')", id);
         jdbc.update("delete from inspection_plan where id = ?", id);
         auditLogService.record(ownershipChecker.currentUserId(), "INSPECTION_PLAN_DELETE", "inspection_plan:" + id,
@@ -204,6 +212,13 @@ public class InspectionService {
                 "insert ignore into inspection_order (device_id, plan_id, period_key, area, status, planned_at) "
                         + "values (?, ?, ?, ?, 'PENDING', now())",
                 deviceId, planId, periodKey, plan.get("area"));
+        if (inserted > 0) {
+            List<Long> ids = jdbc.query("select id from inspection_order where plan_id = ? and period_key = ?",
+                    (rs, i) -> rs.getLong(1), planId, periodKey);
+            if (!ids.isEmpty()) {
+                flowEngine.transitionSystem("INSPECTION_TASK", ids.get(0), "", "GENERATE", "生成巡检任务");
+            }
+        }
         return inserted;
     }
 

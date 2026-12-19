@@ -28,6 +28,7 @@ public class LeaseService {
     private static final int REMIND_DAYS = 30;
 
     private final JdbcTemplate jdbc;
+    private final FlowEngine flowEngine;
     private final DataScopeService dataScopeService;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
@@ -38,8 +39,9 @@ public class LeaseService {
 
     public LeaseService(JdbcTemplate jdbc, DataScopeService dataScopeService, OwnershipChecker ownershipChecker,
                         AuditLogService auditLogService, BillAdminService billAdminService,
-                        NotificationService notificationService, ConfigService configService, FileService fileService) {
+                        NotificationService notificationService, ConfigService configService, FileService fileService, FlowEngine flowEngine) {
         this.jdbc = jdbc;
+        this.flowEngine = flowEngine;
         this.dataScopeService = dataScopeService;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
@@ -172,6 +174,7 @@ public class LeaseService {
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
         // 附件 URL 统一登记到 attachment 表（biz_type=LEASE, biz_id=合同ID）
         fileService.registerUrls("LEASE", id, urls, ownershipChecker.currentUserId());
+        flowEngine.transition("LEASE_CONTRACT", id, "", "CREATE", "创建合同");
         auditLogService.record(ownershipChecker.currentUserId(), "LEASE_CREATE", "lease_contract:" + id,
                 "house=" + houseId + ",lessor=" + lessor + ",rentFen=" + rentFen);
         return detail(id);
@@ -216,11 +219,10 @@ public class LeaseService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> terminate(Long id) {
         Map<String, Object> old = detail(id);
-        if (!"ACTIVE".equals(old.get("status"))) {
-            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有生效中的合同可以终止");
-        }
+        String from = String.valueOf(old.get("status"));
+        String to = flowEngine.transition("LEASE_CONTRACT", id, from, "TERMINATE", "终止合同");
         Long houseId = ((Number) old.get("house_id")).longValue();
-        jdbc.update("update lease_contract set status = 'TERMINATED', terminated_at = now() where id = ?", id);
+        jdbc.update("update lease_contract set status = ?, terminated_at = now() where id = ?", to, id);
         jdbc.update("update house set status = 'VACANT' where id = ? and status in ('NORMAL','OCCUPIED')", houseId);
         auditLogService.record(ownershipChecker.currentUserId(), "LEASE_TERMINATE", "lease_contract:" + id,
                 "house=" + houseId + ",releaseHouse=VACANT");
@@ -255,7 +257,8 @@ public class LeaseService {
         for (Long cid : expired) {
             List<Long> houseIds = jdbc.query("select house_id from lease_contract where id = ?",
                     (rs, i) -> rs.getLong(1), cid);
-            jdbc.update("update lease_contract set status = 'EXPIRED' where id = ?", cid);
+            String to = flowEngine.transitionSystem("LEASE_CONTRACT", cid, "ACTIVE", "EXPIRE", "合同到期自动过期");
+            jdbc.update("update lease_contract set status = ? where id = ?", to, cid);
             if (!houseIds.isEmpty()) {
                 jdbc.update("update house set status = 'VACANT' where id = ? and status in ('NORMAL','OCCUPIED')",
                         houseIds.get(0));

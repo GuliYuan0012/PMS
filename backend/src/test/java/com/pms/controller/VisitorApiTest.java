@@ -141,12 +141,12 @@ class VisitorApiTest {
 
         mockMvc.perform(post("/api/admin/visitors/verify").header("Authorization", staffToken)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"passCode\":\"" + code + "\"}"))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value(42201));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(2001));
     }
 
     @Test
-    @DisplayName("审核拒绝后核验 → 42201；无效预约码 → 404")
+    @DisplayName("审核拒绝后核验 → 409/2001（统一非法流转码）；无效预约码 → 404")
     void rejectBlocksVerify() throws Exception {
         long id = createVisitor(ownerToken, "13800138004", 2);
         String code = jdbc.queryForObject("select pass_code from visitor where id = ?", String.class, id);
@@ -157,8 +157,8 @@ class VisitorApiTest {
 
         mockMvc.perform(post("/api/admin/visitors/verify").header("Authorization", staffToken)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"passCode\":\"" + code + "\"}"))
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value(42201));
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(2001));
 
         mockMvc.perform(post("/api/admin/visitors/verify").header("Authorization", staffToken)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"passCode\":\"000000\"}"))

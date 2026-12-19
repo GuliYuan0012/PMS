@@ -23,6 +23,7 @@ public class VisitorService {
     private static final Set<String> ACTIVE_DUP_STATUS = Set.of("REGISTERED", "APPROVED", "ENTERED");
 
     private final JdbcTemplate jdbc;
+    private final FlowEngine flowEngine;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
     private final DataScopeService dataScopeService;
@@ -32,8 +33,9 @@ public class VisitorService {
 
     public VisitorService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService,
                            DataScopeService dataScopeService, NotificationService notificationService,
-                           ConfigService configService) {
+                           ConfigService configService, FlowEngine flowEngine) {
         this.jdbc = jdbc;
+        this.flowEngine = flowEngine;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
         this.dataScopeService = dataScopeService;
@@ -81,6 +83,7 @@ public class VisitorService {
                         + "values (?, ?, ?, ?, ?, 'REGISTERED', ?)",
                 houseId, visitorName.trim(), visitorPhone.trim(), passCode, visitAt, userId);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
+        flowEngine.transition("VISITOR", id, "", "REGISTER", "访客预约");
         auditLogService.record(userId, "VISITOR_REGISTER", "visitor:" + id, visitorName.trim());
         return detail(id);
     }
@@ -121,11 +124,9 @@ public class VisitorService {
     @Transactional(rollbackFor = Exception.class)
     public void cancel(Long id) {
         Map<String, Object> row = requireOwned(id);
-        if (!"REGISTERED".equals(row.get("status"))) {
-            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有待审核的预约可以取消");
-        }
-        jdbc.update("update visitor set status = 'REJECTED', operator_id = ? where id = ?",
-                ownershipChecker.currentUserId(), id);
+        String to = flowEngine.transition("VISITOR", id, String.valueOf(row.get("status")), "CANCEL", "住户取消预约");
+        jdbc.update("update visitor set status = ?, operator_id = ? where id = ?",
+                to, ownershipChecker.currentUserId(), id);
         auditLogService.record(ownershipChecker.currentUserId(), "VISITOR_CANCEL", "visitor:" + id, "");
     }
 
@@ -189,17 +190,15 @@ public class VisitorService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> review(Long id, String action) {
         Map<String, Object> row = detail(id);
-        if (!"REGISTERED".equals(row.get("status"))) {
-            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有待审核的预约可以审核");
-        }
-        String to;
+        String act;
         if ("approve".equalsIgnoreCase(action)) {
-            to = "APPROVED";
+            act = "APPROVE";
         } else if ("reject".equalsIgnoreCase(action)) {
-            to = "REJECTED";
+            act = "REJECT";
         } else {
             throw new BizException(ErrorCode.PARAM_INVALID, "action 只能是 approve 或 reject");
         }
+        String to = flowEngine.transition("VISITOR", id, String.valueOf(row.get("status")), act, null);
         jdbc.update("update visitor set status = ?, operator_id = ? where id = ?",
                 to, ownershipChecker.currentUserId(), id);
         auditLogService.record(ownershipChecker.currentUserId(),
@@ -239,19 +238,10 @@ public class VisitorService {
         Map<String, Object> row = rows.get(0);
         String status = (String) row.get("status");
         Long id = ((Number) row.get("id")).longValue();
-        switch (status) {
-            case "REGISTERED" -> throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "预约尚未审核通过");
-            case "REJECTED" -> throw new BizException(ErrorCode.BUSINESS_RULE, "预约已被拒绝，无法放行");
-            case "EXPIRED" -> throw new BizException(ErrorCode.BUSINESS_RULE, "预约已过期");
-            case "APPROVED" -> {
-                jdbc.update("update visitor set status = 'ENTERED', operator_id = ? where id = ?",
-                        ownershipChecker.currentUserId(), id);
-                auditLogService.record(ownershipChecker.currentUserId(), "VISITOR_VERIFY", "visitor:" + id, "ENTERED");
-                return detail(id);
-            }
-            case "ENTERED" -> throw new BizException(ErrorCode.BUSINESS_RULE, "该预约已核验到访，请勿重复放行");
-            default -> throw new BizException(ErrorCode.BUSINESS_RULE, "当前状态不可核验：" + status);
-        }
+        String to = flowEngine.transition("VISITOR", id, status, "ENTER", "核验入场");
+        jdbc.update("update visitor set status = ?, operator_id = ? where id = ?", to, ownershipChecker.currentUserId(), id);
+        auditLogService.record(ownershipChecker.currentUserId(), "VISITOR_VERIFY", "visitor:" + id, "ENTERED");
+        return detail(id);
     }
 
     // ---------------- 定时任务 ----------------
@@ -261,10 +251,15 @@ public class VisitorService {
     @Transactional(rollbackFor = Exception.class)
     public void expireOverdue() {
         int expireHours = configService.getInt("visitor.expire-hours", 2);
-        int expired = jdbc.update(
-                "update visitor set status = 'EXPIRED' "
-                        + "where status in ('REGISTERED','APPROVED') and visit_at < date_sub(now(), interval ? hour)",
-                expireHours);
+        List<Map<String, Object>> overdue = jdbc.queryForList(
+                "select id, status from visitor where status in ('REGISTERED','APPROVED') "
+                        + "and visit_at < date_sub(now(), interval ? hour)", expireHours);
+        for (Map<String, Object> v : overdue) {
+            Long vid = ((Number) v.get("id")).longValue();
+            String to = flowEngine.transitionSystem("VISITOR", vid, String.valueOf(v.get("status")), "EXPIRE", "预约超时自动过期");
+            jdbc.update("update visitor set status = ? where id = ?", to, vid);
+        }
+        int expired = overdue.size();
         if (expired > 0) {
             // 定时任务无登录上下文，审计记录归属到超管账号（1 = DataSeeder 超管约定 id）
             auditLogService.record(1L, "VISITOR_EXPIRE", "visitor", "expired=" + expired);

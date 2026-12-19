@@ -24,13 +24,15 @@ public class InvoiceService {
     private static final Set<String> STATUSES = Set.of("PENDING", "ISSUED", "CANCELED");
 
     private final JdbcTemplate jdbc;
+    private final FlowEngine flowEngine;
     private final DataScopeService dataScopeService;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
 
     public InvoiceService(JdbcTemplate jdbc, DataScopeService dataScopeService, OwnershipChecker ownershipChecker,
-                          AuditLogService auditLogService) {
+                          AuditLogService auditLogService, FlowEngine flowEngine) {
         this.jdbc = jdbc;
+        this.flowEngine = flowEngine;
         this.dataScopeService = dataScopeService;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
@@ -97,6 +99,7 @@ public class InvoiceService {
                         + "amount_fen, invoice_type, status) values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING')",
                 projectId, paymentId, billId, userId, houseId, t, tax, amount, type);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
+        flowEngine.transition("INVOICE", id, "", "CREATE", "申请开票");
         auditLogService.record(userId, "INVOICE_APPLY", "invoice:" + id,
                 "payment=" + paymentId + ",amountFen=" + amount + ",type=" + type);
         return detail(id);
@@ -174,16 +177,14 @@ public class InvoiceService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> issue(Long id, String invoiceNo) {
         Map<String, Object> old = detail(id);
-        if (!"PENDING".equals(old.get("status"))) {
-            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有待开票的发票可以开票");
-        }
+        String to = flowEngine.transition("INVOICE", id, String.valueOf(old.get("status")), "ISSUE", "开具发票");
         String no = require(invoiceNo, "发票号不能为空");
         Integer dup = jdbc.queryForObject(
                 "select count(*) from invoice where invoice_no = ? and id <> ?", Integer.class, no, id);
         if (dup != null && dup > 0) {
             throw new BizException(ErrorCode.DUPLICATE_SUBMIT, "发票号已存在");
         }
-        jdbc.update("update invoice set status = 'ISSUED', invoice_no = ?, issued_at = now() where id = ?", no, id);
+        jdbc.update("update invoice set status = ?, invoice_no = ?, issued_at = now() where id = ?", to, no, id);
         auditLogService.record(ownershipChecker.currentUserId(), "INVOICE_ISSUE", "invoice:" + id,
                 "invoiceNo=" + no);
         return detail(id);
@@ -194,11 +195,9 @@ public class InvoiceService {
     public Map<String, Object> cancel(Long id, String remark) {
         Map<String, Object> old = detail(id);
         String st = String.valueOf(old.get("status"));
-        if (!"PENDING".equals(st) && !"ISSUED".equals(st)) {
-            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "已作废的发票不能重复作废");
-        }
-        jdbc.update("update invoice set status = 'CANCELED', canceled_at = now(), remark = ? where id = ?",
-                blankToNull(remark), id);
+        String to = flowEngine.transition("INVOICE", id, st, "CANCEL", remark == null || remark.isBlank() ? "发票作废" : remark);
+        jdbc.update("update invoice set status = ?, canceled_at = now(), remark = ? where id = ?",
+                to, blankToNull(remark), id);
         auditLogService.record(ownershipChecker.currentUserId(), "INVOICE_CANCEL", "invoice:" + id,
                 "payment=" + old.get("payment_id") + ",from=" + st);
         return detail(id);

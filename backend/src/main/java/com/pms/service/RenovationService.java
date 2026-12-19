@@ -24,14 +24,16 @@ public class RenovationService {
     private static final Set<String> STATUSES = Set.of("REGISTERED", "CONSTRUCTION", "ACCEPTED", "VIOLATION", "REJECTED");
 
     private final JdbcTemplate jdbc;
+    private final FlowEngine flowEngine;
     private final DataScopeService dataScopeService;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
     private final BillAdminService billAdminService;
 
     public RenovationService(JdbcTemplate jdbc, DataScopeService dataScopeService, OwnershipChecker ownershipChecker,
-                             AuditLogService auditLogService, BillAdminService billAdminService) {
+                             AuditLogService auditLogService, BillAdminService billAdminService, FlowEngine flowEngine) {
         this.jdbc = jdbc;
+        this.flowEngine = flowEngine;
         this.dataScopeService = dataScopeService;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
@@ -132,6 +134,7 @@ public class RenovationService {
         if (deposit > 0) {
             collectDeposit(id, houseId, startDate, deposit);
         }
+        flowEngine.transition("RENOVATION", id, "", "REGISTER", "登记装修");
         auditLogService.record(ownershipChecker.currentUserId(), "RENOVATION_CREATE", "renovation_record:" + id,
                 "house=" + houseId + ",depositFen=" + deposit);
         return detail(id);
@@ -205,21 +208,20 @@ public class RenovationService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> review(Long id, boolean approved, String remark) {
         Map<String, Object> old = detail(id);
-        if (!"REGISTERED".equals(old.get("status"))) {
-            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有备案中的记录可以审核");
-        }
+        String from = String.valueOf(old.get("status"));
+        String to = flowEngine.transition("RENOVATION", id, from, approved ? "APPROVE" : "REJECT", remark);
         if (approved) {
             List<String> houseStatuses = jdbc.query("select status from house where id = ?",
                     (rs, i) -> rs.getString(1), ((Number) old.get("house_id")).longValue());
             String before = houseStatuses.isEmpty() ? "OCCUPIED" : houseStatuses.get(0);
-            jdbc.update("update renovation_record set status = 'CONSTRUCTION', house_status_before = ?, "
-                    + "remark = coalesce(?, remark) where id = ?", before, blankToNull(remark), id);
+            jdbc.update("update renovation_record set status = ?, house_status_before = ?, "
+                    + "remark = coalesce(?, remark) where id = ?", to, before, blankToNull(remark), id);
             jdbc.update("update house set status = 'RENOVATING' where id = ?", ((Number) old.get("house_id")).longValue());
             auditLogService.record(ownershipChecker.currentUserId(), "RENOVATION_APPROVE", "renovation_record:" + id,
                     "houseStatus " + before + " -> RENOVATING");
         } else {
-            jdbc.update("update renovation_record set status = 'REJECTED', remark = ? where id = ?",
-                    blankToNull(remark), id);
+            jdbc.update("update renovation_record set status = ?, remark = ? where id = ?",
+                    to, blankToNull(remark), id);
             auditLogService.record(ownershipChecker.currentUserId(), "RENOVATION_REJECT", "renovation_record:" + id,
                     String.valueOf(remark));
         }
@@ -252,13 +254,12 @@ public class RenovationService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> accept(Long id, String acceptanceNote) {
         Map<String, Object> old = detail(id);
-        if (!"CONSTRUCTION".equals(old.get("status"))) {
-            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有施工中的装修记录可以验收");
-        }
         String note = require(acceptanceNote, "验收记录不能为空");
+        String from = String.valueOf(old.get("status"));
+        String to = flowEngine.transition("RENOVATION", id, from, "ACCEPT", note);
         Long houseId = ((Number) old.get("house_id")).longValue();
-        jdbc.update("update renovation_record set status = 'ACCEPTED', acceptance_note = ?, accepted_at = now() where id = ?",
-                note, id);
+        jdbc.update("update renovation_record set status = ?, acceptance_note = ?, accepted_at = now() where id = ?",
+                to, note, id);
         // 恢复房屋状态：优先恢复备案前状态
         List<String> beforeRows = jdbc.query(
                 "select house_status_before from renovation_record where id = ?",
@@ -294,10 +295,8 @@ public class RenovationService {
     public Map<String, Object> violation(Long id, String description) {
         Map<String, Object> old = detail(id);
         String st = String.valueOf(old.get("status"));
-        if (!"CONSTRUCTION".equals(st) && !"REGISTERED".equals(st)) {
-            throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有备案/施工中的记录可以标记违规");
-        }
         String desc = require(description, "违规描述不能为空");
+        String to = flowEngine.transition("RENOVATION", id, st, "VIOLATION", desc);
         String title = "装修违规：" + old.get("owner_name");
         if (old.get("company_name") != null) {
             title += "（" + old.get("company_name") + "）";
@@ -312,7 +311,7 @@ public class RenovationService {
         jdbc.update("insert into incident (title, content, level, status, reporter_id) values (?, ?, 'NORMAL', 'OPEN', ?)",
                 title, content, ownershipChecker.currentUserId());
         Long incidentId = jdbc.queryForObject("select last_insert_id()", Long.class);
-        jdbc.update("update renovation_record set status = 'VIOLATION', incident_id = ? where id = ?", incidentId, id);
+        jdbc.update("update renovation_record set status = ?, incident_id = ? where id = ?", to, incidentId, id);
         auditLogService.record(ownershipChecker.currentUserId(), "RENOVATION_VIOLATION", "renovation_record:" + id,
                 "incident=" + incidentId + ",desc=" + desc);
         return detail(id);
