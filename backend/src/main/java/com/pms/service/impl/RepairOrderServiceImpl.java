@@ -109,6 +109,28 @@ public class RepairOrderServiceImpl implements RepairOrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public RepairOrderResponse createFromInspection(Long houseId, String category, String description, Long operatorId) {
+        if (houseId == null || !houseRepository.existsById(houseId)) {
+            throw new BizException(ErrorCode.NOT_FOUND, "房屋不存在，无法生成工单");
+        }
+        RepairOrder order = new RepairOrder();
+        order.setHouseId(houseId);
+        order.setCreatorId(operatorId);
+        order.setCategory(category);
+        order.setDescription(description);
+        order.setUrgency("NORMAL");
+        order.setSource("STAFF");
+        // 走与住户报修相同的入口：创建即 PENDING（状态机表之外的初始状态）
+        order.setStatus(OrderStatusMachine.PENDING);
+        RepairOrder saved = orderRepository.saveAndFlush(order);
+        writeLog(saved.getId(), OrderStatusMachine.SUBMIT, null, OrderStatusMachine.PENDING, operatorId, "巡检异常自动生成");
+        auditLogService.record(operatorId, "ORDER_CREATE_FROM_INSPECTION", "repair_order:" + saved.getId(),
+                "category=" + category + ",house=" + houseId);
+        return toResponse(saved);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public RepairOrderResponse update(Long id, UpdateRepairOrderRequest request) {
         RepairOrder order = load(id);
         ownershipChecker.assertOwner(order.getCreatorId());

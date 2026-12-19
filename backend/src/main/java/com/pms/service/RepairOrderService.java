@@ -9,6 +9,12 @@ public interface RepairOrderService {
 
     RepairOrderResponse create(CreateRepairOrderRequest request);
 
+    /**
+     * 巡检异常自动生成工单（走同一状态机入口：SUBMIT -> PENDING，写流转日志）。
+     * 与住户报修不同，这里由员工/系统发起，不校验住户房屋归属。
+     */
+    RepairOrderResponse createFromInspection(Long houseId, String category, String description, Long operatorId);
+
     RepairOrderResponse update(Long id, UpdateRepairOrderRequest request);
 
     RepairOrderResponse detail(Long id);
