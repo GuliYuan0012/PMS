@@ -22,14 +22,17 @@ public class BillAdminService {
     private final AuditLogService auditLogService;
     private final DataScopeService dataScopeService;
     private final BalanceOps balanceOps;
+    private final NotificationService notificationService;
 
     public BillAdminService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService,
-                            DataScopeService dataScopeService, BalanceOps balanceOps) {
+                            DataScopeService dataScopeService, BalanceOps balanceOps,
+                            NotificationService notificationService) {
         this.jdbc = jdbc;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
         this.dataScopeService = dataScopeService;
         this.balanceOps = balanceOps;
+        this.notificationService = notificationService;
     }
 
     /**
@@ -95,6 +98,7 @@ public class BillAdminService {
                     }
                 }
             }
+            notifyBillOwners(houseId, feeItemId, period);
         }
         auditLogService.record(ownershipChecker.currentUserId(), "BILL_GENERATE",
                 "period:" + period, "feeItem=" + feeItemId + ",inserted=" + inserted);
@@ -139,6 +143,9 @@ public class BillAdminService {
         long unitPrice = ((Number) feeRows.get(0).get("unit_price_fen")).longValue();
         BigDecimal area = (BigDecimal) houseRows.get(0).get("area");
         boolean created = insertBillIfAbsent(houseId, area, feeItemId, period, unitPrice, chargeType, amountFenOverride);
+        if (created) {
+            notifyBillOwners(houseId, feeItemId, period);
+        }
         auditLogService.record(ownershipChecker.currentUserId(), "BILL_GENERATE_SINGLE",
                 "house:" + houseId + ",period:" + period, "feeItem=" + feeItemId + ",created=" + created);
         Map<String, Object> result = new LinkedHashMap<>();
@@ -147,6 +154,35 @@ public class BillAdminService {
         result.put("created", created);
         result.put("amountFen", amountFenOverride != null ? amountFenOverride : amountFor(chargeType, unitPrice, area));
         return result;
+    }
+
+
+    /** 出账后给房屋业主写站内通知（通知失败不影响出账）。 */
+    private void notifyBillOwners(Long houseId, Long feeItemId, String period) {
+        try {
+            List<Map<String, Object>> bills = jdbc.queryForList(
+                    "select id, amount_fen from bill where house_id = ? and fee_item_id = ? and period = ? "
+                            + "and status <> 'VOID' order by id desc limit 1", houseId, feeItemId, period);
+            if (bills.isEmpty()) {
+                return;
+            }
+            Long billId = ((Number) bills.get(0).get("id")).longValue();
+            long amount = ((Number) bills.get(0).get("amount_fen")).longValue();
+            List<Map<String, Object>> houseRows = jdbc.queryForList(
+                    "select building_no, room_no from house where id = ?", houseId);
+            String house = houseRows.isEmpty() ? ("house:" + houseId)
+                    : houseRows.get(0).get("building_no") + " " + houseRows.get(0).get("room_no");
+            List<Long> owners = jdbc.query(
+                    "select user_id from resident where house_id = ? and role = 'OWNER' and status = 'ACTIVE'",
+                    (rs, i) -> rs.getLong(1), houseId);
+            String content = "房屋 " + house + " 账期 " + period + " 应缴 ¥" + (amount / 100.0) + "，请及时缴纳";
+            for (Long uid : owners) {
+                notificationService.notify(uid, "BILL", "新账单已出账", content, billId);
+            }
+        } catch (Exception ex) {
+            // 查询通知对象失败也不阻断出账
+            auditLogService.record(ownershipChecker.currentUserId(), "BILL_NOTIFY_SKIP", "house:" + houseId, ex.getMessage());
+        }
     }
 
     private boolean insertBillIfAbsent(Long houseId, BigDecimal area, Long feeItemId, String period,

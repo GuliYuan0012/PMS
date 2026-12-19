@@ -78,6 +78,12 @@ const routes = [
     component: () => import('@/views/AdminInvoiceView.vue'),
     meta: { title: '发票管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
+  {
+    path: '/messages',
+    name: 'messages',
+    component: () => import('@/views/MessagesView.vue'),
+    meta: { title: '消息中心', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
+  },
   // ===== 住户侧 =====
   {
     path: '/my/bills',

@@ -32,14 +32,17 @@ public class LeaseService {
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
     private final BillAdminService billAdminService;
+    private final NotificationService notificationService;
 
     public LeaseService(JdbcTemplate jdbc, DataScopeService dataScopeService, OwnershipChecker ownershipChecker,
-                        AuditLogService auditLogService, BillAdminService billAdminService) {
+                        AuditLogService auditLogService, BillAdminService billAdminService,
+                        NotificationService notificationService) {
         this.jdbc = jdbc;
         this.dataScopeService = dataScopeService;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
         this.billAdminService = billAdminService;
+        this.notificationService = notificationService;
     }
 
     // ---------------- 查询 ----------------
@@ -249,16 +252,35 @@ public class LeaseService {
                         houseIds.get(0));
             }
             auditLogService.record(ownershipChecker.currentUserId(), "LEASE_AUTO_EXPIRE", "lease_contract:" + cid, "");
+            notifyLessee(cid, "租赁合同已到期", "合同 #" + cid + " 已到期，房屋已释放，请及时办理续签或退租", cid);
         }
         List<Map<String, Object>> due = expiring(REMIND_DAYS);
         for (Map<String, Object> c : due) {
             auditLogService.record(ownershipChecker.currentUserId(), "LEASE_EXPIRY_REMIND",
                     "lease_contract:" + c.get("id"), "endDate=" + c.get("end_date"));
+            Long cid = ((Number) c.get("id")).longValue();
+            notifyLessee(cid, "租赁合同即将到期", "合同 #" + cid + " 将于 " + c.get("end_date") + " 到期，请及时续签", cid);
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("expired", expired.size());
         out.put("reminded", due.size());
         return out;
+    }
+
+
+    /** 给合同承租人写站内通知（找不到接收人就跳过）。 */
+    private void notifyLessee(Long contractId, String title, String content, Long bizId) {
+        try {
+            List<Long> users = jdbc.query(
+                    "select u.id from lease_contract c join resident r on r.id = c.lessee_resident_id "
+                            + "join sys_user u on u.id = r.user_id where c.id = ?",
+                    (rs, i) -> rs.getLong(1), contractId);
+            if (!users.isEmpty()) {
+                notificationService.notify(users.get(0), "SYSTEM", title, content, bizId);
+            }
+        } catch (Exception ex) {
+            // 通知失败不阻断到期任务
+        }
     }
 
     // ---------------- 租金账单（复用 bill 出账） ----------------

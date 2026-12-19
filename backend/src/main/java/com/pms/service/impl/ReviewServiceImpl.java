@@ -9,6 +9,7 @@ import com.pms.entity.RepairOrder;
 import com.pms.entity.RepairReview;
 import com.pms.repository.RepairOrderRepository;
 import com.pms.service.AuditLogService;
+import com.pms.service.NotificationService;
 import com.pms.repository.RepairReviewRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.OrderStatusMachine;
@@ -30,17 +31,20 @@ public class ReviewServiceImpl implements ReviewService {
     private final OwnershipChecker ownershipChecker;
     private final SellerScoreService sellerScoreService;
     private final AuditLogService auditLogService;
+    private final NotificationService notificationService;
 
     public ReviewServiceImpl(RepairReviewRepository reviewRepository,
                              RepairOrderRepository orderRepository,
                              OwnershipChecker ownershipChecker,
                              SellerScoreService sellerScoreService,
-                             AuditLogService auditLogService) {
+                             AuditLogService auditLogService,
+                             NotificationService notificationService) {
         this.reviewRepository = reviewRepository;
         this.orderRepository = orderRepository;
         this.ownershipChecker = ownershipChecker;
         this.sellerScoreService = sellerScoreService;
         this.auditLogService = auditLogService;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -77,6 +81,8 @@ public class ReviewServiceImpl implements ReviewService {
             // 触发卖家评分重算（同一事务内，flush 后可见新评价）
             sellerScoreService.recalculate(review.getWorkerId(), "评价提交");
             auditLogService.record(review.getReviewerId(), "REVIEW_CREATE", "repair_review:" + review.getId(), "order=" + orderId + ",rating=" + request.rating());
+            notificationService.notify(review.getWorkerId(), "ORDER", "收到新评价",
+                    "工单 #" + orderId + " 收到 " + request.rating() + " 星评价", orderId);
             return response;
         } catch (DataIntegrityViolationException ex) {
             // uk_review_order 兜底：并发提交时仍只允许一条

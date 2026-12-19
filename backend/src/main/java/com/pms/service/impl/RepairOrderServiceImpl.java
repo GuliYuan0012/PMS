@@ -17,6 +17,7 @@ import com.pms.repository.SysUserRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.AuditLogService;
 import com.pms.security.DataScopeService;
+import com.pms.service.NotificationService;
 import com.pms.service.OrderStatusMachine;
 import com.pms.service.RepairOrderService;
 import java.time.Duration;
@@ -59,6 +60,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     private final JdbcTemplate jdbc;
     private final DataScopeService dataScopeService;
     private final AuditLogService auditLogService;
+    private final NotificationService notificationService;
 
     public RepairOrderServiceImpl(RepairOrderRepository orderRepository,
                                   RepairOrderLogRepository logRepository,
@@ -69,7 +71,8 @@ public class RepairOrderServiceImpl implements RepairOrderService {
                                   OwnershipChecker ownershipChecker,
                                   JdbcTemplate jdbc,
                                   DataScopeService dataScopeService,
-                                  AuditLogService auditLogService) {
+                                  AuditLogService auditLogService,
+                                  NotificationService notificationService) {
         this.orderRepository = orderRepository;
         this.logRepository = logRepository;
         this.residentRepository = residentRepository;
@@ -80,6 +83,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         this.jdbc = jdbc;
         this.dataScopeService = dataScopeService;
         this.auditLogService = auditLogService;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -231,7 +235,10 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         }
         writeLog(id, OrderStatusMachine.ASSIGN, from, to, operator, "审核通过，派单");
         auditLogService.record(operator, "ORDER_APPROVE", "repair_order:" + id, "派单给 " + targetAssignee);
-        return toResponse(load(id));
+        RepairOrder approved = load(id);
+        notificationService.notify(approved.getCreatorId(), "ORDER", "报修工单已派单",
+                "工单 #" + id + " 已派单，请保持电话畅通", id);
+        return toResponse(approved);
     }
 
     @Override
@@ -249,7 +256,10 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         }
         writeLog(id, OrderStatusMachine.INVALIDATE, from, to, ownershipChecker.currentUserId(), "审核驳回：" + reason);
         auditLogService.record(ownershipChecker.currentUserId(), "ORDER_REJECT", "repair_order:" + id, reason);
-        return toResponse(load(id));
+        RepairOrder rejected = load(id);
+        notificationService.notify(rejected.getCreatorId(), "ORDER", "报修工单被驳回",
+                "工单 #" + id + " 被驳回：" + reason, id);
+        return toResponse(rejected);
     }
 
     @Override

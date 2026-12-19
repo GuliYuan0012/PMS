@@ -26,14 +26,16 @@ public class VisitorService {
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
     private final DataScopeService dataScopeService;
+    private final NotificationService notificationService;
     private final SecureRandom random = new SecureRandom();
 
     public VisitorService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService,
-                           DataScopeService dataScopeService) {
+                           DataScopeService dataScopeService, NotificationService notificationService) {
         this.jdbc = jdbc;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
         this.dataScopeService = dataScopeService;
+        this.notificationService = notificationService;
     }
 
     // ---------------- 业主预约 ----------------
@@ -200,6 +202,20 @@ public class VisitorService {
         auditLogService.record(ownershipChecker.currentUserId(),
                 "approve".equalsIgnoreCase(action) ? "VISITOR_APPROVE" : "VISITOR_REJECT",
                 "visitor:" + id, "");
+        try {
+            Long houseId = ((Number) row.get("house_id")).longValue();
+            List<Long> users = jdbc.query(
+                    "select user_id from resident where house_id = ? and status = 'ACTIVE'",
+                    (rs, i) -> rs.getLong(1), houseId);
+            boolean ok = "approve".equalsIgnoreCase(action);
+            for (Long uid : users) {
+                notificationService.notify(uid, "SYSTEM", ok ? "访客预约已通过" : "访客预约已拒绝",
+                        "访客 " + row.get("visitor_name") + " 的预约" + (ok ? "已通过审核，来访时间 " + row.get("visit_at") : "已被拒绝"),
+                        id);
+            }
+        } catch (Exception ex) {
+            // 通知失败不阻断审核
+        }
         return detail(id);
     }
 
