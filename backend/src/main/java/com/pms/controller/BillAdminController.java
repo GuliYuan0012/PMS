@@ -25,13 +25,14 @@ public class BillAdminController {
         this.service = service;
     }
 
-    public record GenerateRequest(@NotBlank String period, @NotNull Long feeItemId) {
+    public record GenerateRequest(@NotBlank String period, @NotNull Long feeItemId, Boolean useBalance) {
     }
 
     @PostMapping("/generate")
     @PreAuthorize("hasAuthority('bill:generate')")
     public ApiResponse<Map<String, Object>> generate(@Valid @RequestBody GenerateRequest request) {
-        return ApiResponse.ok(service.generate(request.period(), request.feeItemId()));
+        return ApiResponse.ok(service.generate(request.period(), request.feeItemId(),
+                Boolean.TRUE.equals(request.useBalance())));
     }
 
     @GetMapping

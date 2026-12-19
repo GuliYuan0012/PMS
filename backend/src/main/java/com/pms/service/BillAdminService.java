@@ -21,13 +21,15 @@ public class BillAdminService {
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
     private final DataScopeService dataScopeService;
+    private final BalanceOps balanceOps;
 
     public BillAdminService(JdbcTemplate jdbc, OwnershipChecker ownershipChecker, AuditLogService auditLogService,
-                            DataScopeService dataScopeService) {
+                            DataScopeService dataScopeService, BalanceOps balanceOps) {
         this.jdbc = jdbc;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
         this.dataScopeService = dataScopeService;
+        this.balanceOps = balanceOps;
     }
 
     /**
@@ -36,6 +38,12 @@ public class BillAdminService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> generate(String period, Long feeItemId) {
+        return generate(period, feeItemId, false);
+    }
+
+    /** 出账，可选是否用房屋余额自动抵扣新账单。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String, Object> generate(String period, Long feeItemId, boolean useBalance) {
         if (period == null || !period.matches("\\d{4}-(0[1-9]|1[0-2])")) {
             throw new BizException(ErrorCode.PARAM_INVALID, "账期格式必须是 YYYY-MM");
         }
@@ -55,6 +63,7 @@ public class BillAdminService {
                 scope, scope);
         int inserted = 0;
         int skipped = 0;
+        int deducted = 0;
         for (Map<String, Object> h : houses) {
             Long houseId = ((Number) h.get("id")).longValue();
             BigDecimal area = (BigDecimal) h.get("area");
@@ -74,6 +83,18 @@ public class BillAdminService {
                             + "values (?, ?, ?, ?, 0, ?, ?, last_day(concat(?, '-01')), 'PENDING')",
                     houseId, feeItemId, period, amount, area, unitPrice, period);
             inserted++;
+            if (useBalance) {
+                Long accountId = balanceOps.findHouseAccount(houseId);
+                if (accountId != null) {
+                    Long newBillId = jdbc.queryForObject(
+                            "select id from bill where house_id = ? and fee_item_id = ? and period = ? and status <> 'VOID' order by id desc limit 1",
+                            Long.class, houseId, feeItemId, period);
+                    if (newBillId != null) {
+                        balanceOps.deduct(accountId, newBillId, null, ownershipChecker.currentUserId(), "出账自动抵扣");
+                        deducted++;
+                    }
+                }
+            }
         }
         auditLogService.record(ownershipChecker.currentUserId(), "BILL_GENERATE",
                 "period:" + period, "feeItem=" + feeItemId + ",inserted=" + inserted);
@@ -81,6 +102,7 @@ public class BillAdminService {
         result.put("period", period);
         result.put("inserted", inserted);
         result.put("skipped", skipped);
+        result.put("deducted", deducted);
         return result;
     }
 
