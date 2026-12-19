@@ -179,10 +179,9 @@ public class InspectionService {
     // ---------------- 任务生成 ----------------
 
     /** 每小时生成到期的待巡检任务（同一计划同一周期唯一索引防重）。 */
-    @Scheduled(cron = "0 5 * * * ?")
     @Transactional(rollbackFor = Exception.class)
-    public void generateScheduledTasks() {
-        generateAllActive();
+    public int generateScheduledTasks() {
+        return generateAllActive();
     }
 
     public int generateAllActive() {

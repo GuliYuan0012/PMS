@@ -243,10 +243,9 @@ public class LeaseService {
     // ---------------- 定时任务：到期提醒 / 自动到期 ----------------
 
     /** 每天 08:25：自动把已过租期的合同置为 EXPIRED 并释放房屋；对 30 天内到期的写提醒审计。 */
-    @Scheduled(cron = "0 25 8 * * ?")
     @Transactional(rollbackFor = Exception.class)
-    public void expiryScheduled() {
-        runExpiryCheck();
+    public Map<String, Object> expiryScheduled() {
+        return runExpiryCheck();
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -267,15 +266,24 @@ public class LeaseService {
             notifyLessee(cid, "租赁合同已到期", "合同 #" + cid + " 已到期，房屋已释放，请及时办理续签或退租", cid);
         }
         List<Map<String, Object>> due = expiring(null);
+        int reminded = 0;
         for (Map<String, Object> c : due) {
-            auditLogService.record(ownershipChecker.currentUserId(), "LEASE_EXPIRY_REMIND",
-                    "lease_contract:" + c.get("id"), "endDate=" + c.get("end_date"));
             Long cid = ((Number) c.get("id")).longValue();
+            // 幂等：同一合同同一天只提醒一次（重复触发/多实例不重复写提醒与通知）
+            Integer exists = jdbc.queryForObject(
+                    "select count(*) from audit_logs where action = 'LEASE_EXPIRY_REMIND' and target = ? and created_at >= curdate()",
+                    Integer.class, "lease_contract:" + cid);
+            if (exists != null && exists > 0) {
+                continue;
+            }
+            auditLogService.record(ownershipChecker.currentUserId(), "LEASE_EXPIRY_REMIND",
+                    "lease_contract:" + cid, "endDate=" + c.get("end_date"));
             notifyLessee(cid, "租赁合同即将到期", "合同 #" + cid + " 将于 " + c.get("end_date") + " 到期，请及时续签", cid);
+            reminded++;
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("expired", expired.size());
-        out.put("reminded", due.size());
+        out.put("reminded", reminded);
         return out;
     }
 

@@ -22,3 +22,8 @@ logging:
   level:
     com.pms: INFO
     org.flywaydb: INFO
+
+# 测试环境关闭定时任务的自动调度（任务注册表/手动触发仍可测试）
+app:
+  jobs:
+    scheduling-enabled: false

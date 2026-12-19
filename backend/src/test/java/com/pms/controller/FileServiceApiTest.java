@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.pms.security.JwtTokenProvider;
 import com.pms.security.UserPrincipal;
+import com.pms.job.ScheduledJobRegistry;
 import com.pms.service.AttachmentService;
 import com.pms.service.FileService;
 import java.lang.reflect.Method;
@@ -54,6 +55,7 @@ class FileServiceApiTest {
     @Autowired private JwtTokenProvider tokenProvider;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private FileService fileService;
+    @Autowired private ScheduledJobRegistry jobRegistry;
 
     private String ownerToken;
     private String staffToken;
@@ -199,14 +201,17 @@ class FileServiceApiTest {
     }
 
     @Test
-    @DisplayName("唯一调度：清理任务只在 FileService（AttachmentService 已无 @Scheduled）；清理接口可用")
+    @DisplayName("唯一调度：服务层不再自建 @Scheduled，清理任务注册在 sched_job 注册表（attachment-cleanup）")
     void singleScheduledCleanup() throws Exception {
         long fileScheduled = java.util.Arrays.stream(FileService.class.getDeclaredMethods())
                 .filter(m -> m.isAnnotationPresent(Scheduled.class)).count();
         long attachmentScheduled = java.util.Arrays.stream(AttachmentService.class.getDeclaredMethods())
                 .filter(m -> m.isAnnotationPresent(Scheduled.class)).count();
-        assertThat(fileScheduled).isEqualTo(1);
+        assertThat(fileScheduled).isZero();
         assertThat(attachmentScheduled).isZero();
+        assertThat(jobRegistry.handler("attachment-cleanup")).isNotNull();
+        assertThat(jdbc.queryForObject("select count(*) from sched_job where job_name = 'attachment-cleanup'",
+                Integer.class)).isEqualTo(1);
 
         mockMvc.perform(post("/api/admin/attachments/cleanup").header("Authorization", staffToken))
                 .andExpect(status().isOk())

@@ -184,6 +184,12 @@ const routes = [
     component: () => import('@/views/AdminLoginLogView.vue'),
     meta: { title: '登录日志', requiresAuth: true, roles: ['ADMIN'] }
   },
+  {
+    path: '/admin/jobs',
+    name: 'admin-jobs',
+    component: () => import('@/views/AdminJobsView.vue'),
+    meta: { title: '定时任务', requiresAuth: true, roles: ['ADMIN'] }
+  },
   // ===== 系统管理员 =====
   {
     path: '/admin/users',

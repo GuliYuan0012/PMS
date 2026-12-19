@@ -335,10 +335,9 @@ public class ParkingService {
     // ================= 到期降级临停 =================
 
     /** 每小时兜底：月租已过期的车自动降级为临停。 */
-    @Scheduled(cron = "0 15 * * * ?")
     @Transactional(rollbackFor = Exception.class)
-    public void downgradeScheduled() {
-        downgradeExpired();
+    public int downgradeScheduled() {
+        return downgradeExpired();
     }
 
     @Transactional(rollbackFor = Exception.class)

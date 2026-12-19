@@ -92,7 +92,6 @@ public class SmsDispatchService {
     }
 
     /** 定时重试：每 5 分钟扫描失败记录，未超过最大次数则重发。 */
-    @Scheduled(cron = "${app.sms.retry.cron:0 */5 * * * *}")
     public void retryScheduled() {
         try {
             retryFailed();

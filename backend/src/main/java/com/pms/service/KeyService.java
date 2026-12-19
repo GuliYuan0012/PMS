@@ -213,25 +213,36 @@ public class KeyService {
     // ---------------- 逾期提醒 ----------------
 
     /** 每天 09:05 检查逾期未还钥匙，写提醒审计。 */
-    @Scheduled(cron = "0 5 9 * * ?")
     @Transactional(rollbackFor = Exception.class)
-    public void overdueScheduled() {
-        List<Map<String, Object>> list = overdue();
-        for (Map<String, Object> k : list) {
-            auditLogService.record(ownershipChecker.currentUserId(), "KEY_OVERDUE_REMIND",
-                    "key_record:" + k.get("id"), "dueAt=" + k.get("due_at") + ",borrower=" + k.get("borrower"));
-        }
+    public int overdueScheduled() {
+        Map<String, Object> out = remindOverdueOnce();
+        return ((Number) out.get("reminded")).intValue();
     }
 
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> runOverdueCheck() {
+        return remindOverdueOnce();
+    }
+
+    /** 幂等：同一钥匙同一天只提醒一次（重复触发/多实例不重复写提醒审计）。 */
+    private Map<String, Object> remindOverdueOnce() {
         List<Map<String, Object>> list = overdue();
+        int reminded = 0;
         for (Map<String, Object> k : list) {
+            String target = "key_record:" + k.get("id");
+            Integer exists = jdbc.queryForObject(
+                    "select count(*) from audit_logs where action = 'KEY_OVERDUE_REMIND' and target = ? and created_at >= curdate()",
+                    Integer.class, target);
+            if (exists != null && exists > 0) {
+                continue;
+            }
             auditLogService.record(ownershipChecker.currentUserId(), "KEY_OVERDUE_REMIND",
-                    "key_record:" + k.get("id"), "dueAt=" + k.get("due_at") + ",borrower=" + k.get("borrower"));
+                    target, "dueAt=" + k.get("due_at") + ",borrower=" + k.get("borrower"));
+            reminded++;
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("overdue", list.size());
+        out.put("reminded", reminded);
         return out;
     }
 

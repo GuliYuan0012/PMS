@@ -247,9 +247,8 @@ public class VisitorService {
     // ---------------- 定时任务 ----------------
 
     /** 每小时把过期未到访的预约置为 EXPIRED。 */
-    @Scheduled(cron = "0 0 * * * ?")
     @Transactional(rollbackFor = Exception.class)
-    public void expireOverdue() {
+    public int expireOverdue() {
         int expireHours = configService.getInt("visitor.expire-hours", 2);
         List<Map<String, Object>> overdue = jdbc.queryForList(
                 "select id, status from visitor where status in ('REGISTERED','APPROVED') "
@@ -264,6 +263,7 @@ public class VisitorService {
             // 定时任务无登录上下文，审计记录归属到超管账号（1 = DataSeeder 超管约定 id）
             auditLogService.record(1L, "VISITOR_EXPIRE", "visitor", "expired=" + expired);
         }
+        return expired;
     }
 
     // ---------------- 工具 ----------------

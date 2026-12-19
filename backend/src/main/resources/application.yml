@@ -53,6 +53,11 @@ app:
   config:
     # 敏感配置（sys_config.encrypted=1）的加密密钥：仅从环境变量读取；开发/测试用兜底值
     secret: ${APP_CONFIG_SECRET:dev-only-config-secret-change-me}
+  jobs:
+    # 定时任务 cron 时区（注册表 sched_job 中的表达式按此时区解析）
+    zone: ${JOB_ZONE:Asia/Shanghai}
+    # 是否启用自动调度（测试环境关闭；手动触发不受影响）
+    scheduling-enabled: ${JOBS_SCHEDULING_ENABLED:true}
   sms:
     # 外部短信通道：默认关闭真实发送（使用空实现 NoopSmsSender）
     enabled: ${SMS_ENABLED:false}
@@ -63,4 +68,3 @@ app:
     retry:
       max-attempts: ${SMS_MAX_ATTEMPTS:3}
       interval-minutes: ${SMS_RETRY_INTERVAL_MINUTES:5}
-      cron: ${SMS_RETRY_CRON:0 */5 * * * *}

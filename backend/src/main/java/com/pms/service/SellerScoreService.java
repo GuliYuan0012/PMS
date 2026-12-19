@@ -61,8 +61,7 @@ public class SellerScoreService {
     }
 
     /** 每天凌晨 3 点全量重算，跳过冻结与无认证记录的卖家。 */
-    @Scheduled(cron = "0 0 3 * * ?")
-    public void recalculateAll() {
+    public int recalculateAll() {
         List<Long> userIds = jdbc.queryForList(
                 "SELECT p.user_id FROM seller_profiles p "
                         + "LEFT JOIN seller_scores s ON s.user_id = p.user_id "
@@ -78,6 +77,7 @@ public class SellerScoreService {
             }
         }
         log.info("[定时任务] 评分全量重算完成：{} 个卖家", ok);
+        return ok;
     }
 
     private Map<String, Object> findScore(Long userId) {

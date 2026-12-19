@@ -236,7 +236,6 @@ public class FileService {
 
     // ---------------- 孤儿文件清理（复用现有 @Scheduled） ----------------
 
-    @Scheduled(cron = "${app.attachment.cleanup.cron:0 30 3 * * *}")
     public void cleanupScheduled() {
         try {
             cleanup();
