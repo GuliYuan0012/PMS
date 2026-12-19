@@ -364,7 +364,7 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="附件">
           <el-upload
-            action="/api/uploads/image"
+            action="/api/uploads/image?businessType=LEASE"
             name="file"
             list-type="picture-card"
             :headers="uploadHeaders"

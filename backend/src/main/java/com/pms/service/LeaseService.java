@@ -34,10 +34,11 @@ public class LeaseService {
     private final BillAdminService billAdminService;
     private final NotificationService notificationService;
     private final ConfigService configService;
+    private final FileService fileService;
 
     public LeaseService(JdbcTemplate jdbc, DataScopeService dataScopeService, OwnershipChecker ownershipChecker,
                         AuditLogService auditLogService, BillAdminService billAdminService,
-                        NotificationService notificationService, ConfigService configService) {
+                        NotificationService notificationService, ConfigService configService, FileService fileService) {
         this.jdbc = jdbc;
         this.dataScopeService = dataScopeService;
         this.ownershipChecker = ownershipChecker;
@@ -45,6 +46,7 @@ public class LeaseService {
         this.billAdminService = billAdminService;
         this.notificationService = notificationService;
         this.configService = configService;
+        this.fileService = fileService;
     }
 
     // ---------------- 查询 ----------------
@@ -168,6 +170,8 @@ public class LeaseService {
                         + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?)",
                 projectId, houseId, lessor, lesseeResidentId, startDate, endDate, rentFen, deposit, cycle, urls);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
+        // 附件 URL 统一登记到 attachment 表（biz_type=LEASE, biz_id=合同ID）
+        fileService.registerUrls("LEASE", id, urls, ownershipChecker.currentUserId());
         auditLogService.record(ownershipChecker.currentUserId(), "LEASE_CREATE", "lease_contract:" + id,
                 "house=" + houseId + ",lessor=" + lessor + ",rentFen=" + rentFen);
         return detail(id);
@@ -202,6 +206,8 @@ public class LeaseService {
         jdbc.update("update lease_contract set lessor_name = ?, lessee_resident_id = ?, start_date = ?, end_date = ?, "
                         + "rent_fen = ?, deposit_fen = ?, pay_cycle = ?, attachment_urls = ? where id = ?",
                 lessor, lesseeResidentId, startDate, endDate, rentFen, deposit, cycle, urls, id);
+        // 更新后同步登记附件
+        fileService.registerUrls("LEASE", id, urls, ownershipChecker.currentUserId());
         auditLogService.record(ownershipChecker.currentUserId(), "LEASE_UPDATE", "lease_contract:" + id, lessor);
         return detail(id);
     }

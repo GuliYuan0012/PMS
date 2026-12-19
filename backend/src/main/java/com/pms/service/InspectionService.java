@@ -33,15 +33,17 @@ public class InspectionService {
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
     private final RepairOrderService repairOrderService;
+    private final FileService fileService;
 
     public InspectionService(JdbcTemplate jdbc, DataScopeService dataScopeService,
                              OwnershipChecker ownershipChecker, AuditLogService auditLogService,
-                             RepairOrderService repairOrderService) {
+                             RepairOrderService repairOrderService, FileService fileService) {
         this.jdbc = jdbc;
         this.dataScopeService = dataScopeService;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
         this.repairOrderService = repairOrderService;
+        this.fileService = fileService;
     }
 
     // ---------------- 计划 ----------------
@@ -345,6 +347,8 @@ public class InspectionService {
                 planId, taskId, operator, inspectedAt == null ? LocalDateTime.now() : inspectedAt,
                 res, desc, imageUrls, repairOrderId);
         Long recordId = jdbc.queryForObject("select last_insert_id()", Long.class);
+        // 图片 URL 统一登记到 attachment 表（biz_type=INSPECTION, biz_id=记录ID）
+        fileService.registerUrls("INSPECTION", recordId, imageUrls, operator);
         auditLogService.record(operator, "INSPECTION_RECORD_SUBMIT", "inspection_record:" + recordId,
                 "plan=" + planId + ",task=" + taskId + ",result=" + res
                         + (repairOrderId == null ? "" : ",repairOrder=" + repairOrderId));
