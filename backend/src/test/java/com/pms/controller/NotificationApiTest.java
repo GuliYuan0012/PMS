@@ -7,11 +7,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.pms.security.JwtTokenProvider;
+import com.pms.service.NotificationService;
 import com.pms.security.UserPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -41,6 +43,8 @@ class NotificationApiTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtTokenProvider tokenProvider;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private NotificationService notificationService;
+    @Value("${app.sms.enabled:false}") private boolean smsEnabled;
 
     private String ownerToken;
     private String otherToken;
@@ -230,5 +234,16 @@ class NotificationApiTest {
         mockMvc.perform(get("/api/notifications/unread-count").header("Authorization", otherToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.count").value(1));
+    }
+
+    @Test
+    @DisplayName("默认关闭真实发送：app.sms.enabled=false，通知写入后短信记录为 SKIPPED")
+    void smsDisabledByDefault() {
+        org.assertj.core.api.Assertions.assertThat(smsEnabled).isFalse();
+        notificationService.notify(10912L, "SYSTEM", "通道关闭测试", "内容", null);
+        java.util.Map<String, Object> rec = jdbc.queryForMap(
+                "select status, attempts, last_error from notification_send_record where user_id = 10912 order by id desc limit 1");
+        org.assertj.core.api.Assertions.assertThat(rec.get("status")).isEqualTo("SKIPPED");
+        org.assertj.core.api.Assertions.assertThat(String.valueOf(rec.get("last_error"))).contains("未开启");
     }
 }

@@ -2,6 +2,7 @@ package com.pms.service;
 
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
+import com.pms.sms.SmsDispatchService;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,9 +22,11 @@ public class NotificationService {
     private static final Set<String> TYPES = Set.of("BILL", "ORDER", "NOTICE", "SYSTEM");
 
     private final JdbcTemplate jdbc;
+    private final SmsDispatchService smsDispatchService;
 
-    public NotificationService(JdbcTemplate jdbc) {
+    public NotificationService(JdbcTemplate jdbc, SmsDispatchService smsDispatchService) {
         this.jdbc = jdbc;
+        this.smsDispatchService = smsDispatchService;
     }
 
     /**
@@ -52,6 +55,15 @@ public class NotificationService {
             }
             jdbc.update("insert into notification (user_id, type, title, content, biz_id, is_read) "
                     + "values (?, ?, ?, ?, ?, 0)", userId, t, ti, ct, bizId);
+            // 外部通道（短信）由 SmsDispatchService 决定是否真发；任何失败都不影响通知与业务
+            try {
+                Long notificationId = jdbc.queryForObject("select last_insert_id()", Long.class);
+                if (notificationId != null) {
+                    smsDispatchService.dispatch(notificationId, userId, t, ti, ct);
+                }
+            } catch (Exception ignore) {
+                log.warn("外部通道派发失败（已忽略）: userId={}, err={}", userId, ignore.getMessage());
+            }
         } catch (Exception ex) {
             log.warn("写入站内通知失败（已忽略，不阻断主流程）: userId={}, type={}, title={}, err={}",
                     userId, type, title, ex.getMessage());

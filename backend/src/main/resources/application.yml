@@ -48,3 +48,14 @@ app:
     # 仅 dev 兜底；test/prod 必须通过环境变量注入
     secret: ${JWT_SECRET:dev-only-secret-please-change-me-32bytes}
     expire-minutes: ${JWT_EXPIRE_MINUTES:120}
+  sms:
+    # 外部短信通道：默认关闭真实发送（使用空实现 NoopSmsSender）
+    enabled: ${SMS_ENABLED:false}
+    provider: ${SMS_PROVIDER:log}
+    # 真实发送方的密钥只从环境变量注入，禁止写入数据库/代码
+    access-key: ${SMS_ACCESS_KEY:}
+    access-secret: ${SMS_ACCESS_SECRET:}
+    retry:
+      max-attempts: ${SMS_MAX_ATTEMPTS:3}
+      interval-minutes: ${SMS_RETRY_INTERVAL_MINUTES:5}
+      cron: ${SMS_RETRY_CRON:0 */5 * * * *}
