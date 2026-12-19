@@ -136,6 +136,12 @@ const routes = [
     component: () => import('@/views/AdminLeaseView.vue'),
     meta: { title: '租赁合同', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
+  {
+    path: '/admin/keys',
+    name: 'admin-keys',
+    component: () => import('@/views/AdminKeyView.vue'),
+    meta: { title: '钥匙管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+  },
   // ===== 系统管理员 =====
   {
     path: '/admin/users',
