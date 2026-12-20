@@ -269,7 +269,8 @@ onMounted(loadHouses)
   align-items: center;
   gap: 2px;
   align-self: flex-start;
-  padding: 0;
+  min-height: 36px;
+  padding: 8px 0;
   border: 0;
   background: transparent;
   color: var(--pms-color-text-muted);

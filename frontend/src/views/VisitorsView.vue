@@ -7,6 +7,7 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const list = ref([])
@@ -26,7 +27,7 @@ const columns = [
   { prop: 'visitor_name', label: '访客', width: 100, priority: 'high' },
   { prop: 'visitor_phone', label: '手机号', width: 120, priority: 'high' },
   { prop: 'house', label: '被访房屋', width: 140, priority: 'medium', slot: 'house' },
-  { prop: 'visit_at', label: '来访时间', width: 165, priority: 'high' },
+  { prop: 'visit_at', label: '来访时间', width: 165, priority: 'high', formatter: (row) => formatDateTime(row.visit_at) },
   { prop: 'pass_code', label: '预约码', width: 100, priority: 'high', slot: 'pass' },
   { prop: 'status', label: '状态', width: 100, priority: 'high', slot: 'status' }
 ]

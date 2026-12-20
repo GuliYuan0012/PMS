@@ -7,6 +7,7 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { statusLabel } from '@/config/statusMap'
 import { useRouter } from 'vue-router'
+import { formatDateTime } from '@/utils/format'
 
 const TYPE = { NORMAL: '普票', SPECIAL: '专票' }
 const router = useRouter()
@@ -117,13 +118,12 @@ onMounted(load)
           @action="router.push('/my/bills')"
         />
       </template>
-      <el-table-column prop="id" label="发票ID" width="80" />
       <el-table-column prop="title" label="抬头" min-width="140" show-overflow-tooltip />
       <el-table-column label="金额" width="100">
         <template #default="{ row }">{{ yuan(row.amount_fen) }}</template>
       </el-table-column>
       <el-table-column label="类型" width="70">
-        <template #default="{ row }">{{ TYPE[row.invoice_type] || row.invoice_type }}</template>
+        <template #default="{ row }">{{ TYPE[row.invoice_type] || '其他' }}</template>
       </el-table-column>
       <el-table-column label="状态" width="90">
         <template #default="{ row }">
@@ -134,7 +134,7 @@ onMounted(load)
         <template #default="{ row }">{{ row.invoice_no || '—' }}</template>
       </el-table-column>
       <el-table-column prop="issued_at" label="开票时间" width="165">
-        <template #default="{ row }">{{ row.issued_at || '—' }}</template>
+        <template #default="{ row }">{{ row.issued_at ? formatDateTime(row.issued_at) : '—' }}</template>
       </el-table-column>
     </el-table>
 
@@ -154,7 +154,7 @@ onMounted(load)
           <el-select v-model="form.paymentId" placeholder="选择已缴费成功的记录" style="width: 100%" @change="onPaymentChange">
             <el-option
               v-for="p in payments" :key="p.id"
-              :label="`缴费 #${p.id} · ¥${(p.amountFen / 100).toFixed(2)} · ${statusLabel('PAYMENT', p.status, 'resident')}`"
+              :label="`已成功缴费 ¥${(p.amountFen / 100).toFixed(2)} · ${statusLabel('PAYMENT', p.status, 'resident')}`"
               :value="p.id"
             />
           </el-select>

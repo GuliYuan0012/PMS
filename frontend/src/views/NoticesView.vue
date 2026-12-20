@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { myNotices, noticeDetail } from '@/api/notice'
 import { useRouter } from 'vue-router'
 import EmptyState from '@/components/EmptyState.vue'
+import { formatDateTime } from '@/utils/format'
 
 const router = useRouter()
 const loading = ref(false)
@@ -72,7 +73,7 @@ onMounted(load)
         <template #default="{ row }">{{ row.scope_type === 'ALL' ? '全部住户' : row.scope_value }}</template>
       </el-table-column>
       <el-table-column prop="publisher_name" label="发布人" width="120" />
-      <el-table-column prop="published_at" label="发布时间" width="180" />
+      <el-table-column prop="published_at" label="发布时间" width="180" :formatter="(row) => formatDateTime(row.published_at)" />
       <el-table-column label="操作" width="90">
         <template #default="{ row }">
           <el-button type="primary" link @click="openDetail(row)">查看</el-button>
@@ -92,7 +93,7 @@ onMounted(load)
     <el-dialog v-model="detailVisible" :title="detail?.title || '公告详情'" width="620px">
       <div v-loading="detailLoading">
         <p v-if="detail" class="meta">
-          发布人：{{ detail.publisher_name || '—' }} · 发布时间：{{ detail.published_at }} · 已读 {{ detail.read_count }} 人
+          发布人：{{ detail.publisher_name || '—' }} · 发布时间：{{ formatDateTime(detail.published_at) }} · 已读 {{ detail.read_count }} 人
         </p>
         <div v-if="detail" class="content">{{ detail.content }}</div>
       </div>

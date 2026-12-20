@@ -156,7 +156,8 @@ onMounted(load)
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 4px 0;
+  min-height: 36px;
+  padding: 8px 0;
   border: 0;
   background: transparent;
   color: var(--pms-color-primary);

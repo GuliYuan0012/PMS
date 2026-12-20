@@ -199,7 +199,8 @@ onMounted(load)
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 4px 0;
+  min-height: 36px;
+  padding: 8px 0;
   border: 0;
   background: transparent;
   color: var(--pms-color-primary);
@@ -209,7 +210,9 @@ onMounted(load)
   white-space: nowrap;
 }
 .todo-card__action--icon {
-  padding: 4px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 8px;
   color: var(--pms-color-text-muted);
 }
 .todo-empty {
