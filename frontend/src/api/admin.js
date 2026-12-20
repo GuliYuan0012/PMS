@@ -5,8 +5,16 @@ export function pendingOrders(page = 1, pageSize = 20, category, keyword) {
   return request.get('/admin/repair-orders', { params: { page, pageSize, category, keyword } })
 }
 
+/** 工单池列表（既有接口，status 为单个状态；全部/多状态由页面聚合） */
+export function adminOrderList(params) {
+  return request.get('/admin/repair-orders', { params })
+}
+
 export function approveOrder(id, assigneeId) {
-  return request.post(`/admin/repair-orders/${id}/approve`, { assigneeId })
+  // 后端既有接口用 @RequestParam 接收 assigneeId，走 query 才能真正指定维修工
+  return request.post(`/admin/repair-orders/${id}/approve`, null, {
+    params: assigneeId ? { assigneeId } : {}
+  })
 }
 
 export function rejectOrder(id, reason) {
