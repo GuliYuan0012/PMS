@@ -67,14 +67,7 @@ public class LeaseService {
                         + "left join resident r on r.id = c.lessee_resident_id "
                         + "left join sys_user u on u.id = r.user_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and c.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and c.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "c.project_id", projectId, args);
         if (houseId != null) {
             sql.append(" and c.house_id = ?");
             args.add(houseId);
@@ -134,11 +127,7 @@ public class LeaseService {
                         + "where c.status = 'ACTIVE' and c.end_date between curdate() and date_add(curdate(), interval ? day)");
         List<Object> args = new ArrayList<>();
         args.add(d);
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and c.project_id = ?");
-            args.add(scope);
-        }
+        dataScopeService.appendProjectScope(sql, "c.project_id", args);
         sql.append(" order by c.end_date asc");
         return jdbc.queryForList(sql.toString(), args.toArray());
     }
@@ -418,8 +407,7 @@ public class LeaseService {
     }
 
     private void checkScope(Long projectId) {
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null && !scope.equals(projectId)) {
+        if (!dataScopeService.isWithinScope(projectId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权操作其它小区的合同");
         }
     }

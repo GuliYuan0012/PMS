@@ -50,11 +50,7 @@ public class BasicDataService {
             sql.append(" and status = ?");
             args.add(st);
         }
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and project_id = ?");
-            args.add(scope);
-        }
+        dataScopeService.appendProjectScope(sql, "project_id", args);
         List<Map<String, Object>> all = jdbc.queryForList(sql.toString(), args.toArray());
         int from = Math.min((p - 1) * size, all.size());
         int to = Math.min(from + size, all.size());

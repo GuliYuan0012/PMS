@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.service.AccountBalanceService;
 import jakarta.validation.Valid;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端账户余额：开户、充值、余额抵扣账单、退款、流水查询。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/accounts")
 public class AccountController {

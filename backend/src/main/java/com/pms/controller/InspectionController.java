@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.service.InspectionService;
 import jakarta.validation.Valid;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端巡检：计划 CRUD、任务生成、巡检记录提交（异常自动生成工单）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/inspection")
 public class InspectionController {

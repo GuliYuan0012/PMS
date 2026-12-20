@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.dto.response.PageResult;
 import com.pms.dto.response.PaymentResponse;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 买家侧订单接口。 */
+@DataScope
 @RestController
 @RequestMapping("/api")
 public class PaymentOrderController {

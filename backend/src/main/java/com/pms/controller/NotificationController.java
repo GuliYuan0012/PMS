@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.security.UserPrincipal;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 站内消息：列表（按类型筛选）、未读数、标记已读、批量已读。 */
+@DataScope
 @RestController
 @RequestMapping("/api/notifications")
 public class NotificationController {

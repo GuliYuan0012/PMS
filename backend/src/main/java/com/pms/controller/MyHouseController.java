@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.security.UserPrincipal;
 import jakarta.validation.constraints.NotNull;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 住户名下房屋（用于访客预约选择被访房屋）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/houses")
 public class MyHouseController {

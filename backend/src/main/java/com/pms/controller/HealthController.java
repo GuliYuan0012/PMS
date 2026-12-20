@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>返回示例：
  * <pre>{"code":200,"message":"ok","data":{"status":"up","time":"2026-12-08T21:30:00+08:00"}}</pre>
  */
+@DataScope
 @RestController
 @RequestMapping("/api/health")
 public class HealthController {

@@ -125,14 +125,7 @@ public class InvoiceService {
                                          String keyword, int page, int pageSize) {
         StringBuilder sql = new StringBuilder(BASE);
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and i.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and i.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "i.project_id", projectId, args);
         if (ownerId != null) {
             sql.append(" and i.owner_id = ?");
             args.add(ownerId);
@@ -220,8 +213,7 @@ public class InvoiceService {
     }
 
     private void checkScope(Long projectId) {
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null && !scope.equals(projectId)) {
+        if (!dataScopeService.isWithinScope(projectId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权操作其它小区的发票");
         }
     }

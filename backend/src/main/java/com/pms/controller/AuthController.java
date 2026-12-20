@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.dto.request.LoginRequest;
 import com.pms.dto.request.RegisterRequest;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>本层只收参、调用 Service、包装 ApiResponse，不含业务判断。
  */
+@DataScope
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {

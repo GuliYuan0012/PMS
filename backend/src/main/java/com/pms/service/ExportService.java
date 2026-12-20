@@ -37,11 +37,7 @@ public class ExportService {
                         + "b.amount_fen, b.paid_fen, b.due_date, b.status "
                         + "from bill b join house h on h.id = b.house_id left join fee_item f on f.id = b.fee_item_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and h.project_id = ?");
-            args.add(scope);
-        }
+        dataScopeService.appendProjectScope(sql, "h.project_id", args);
         if (period != null && !period.isBlank()) {
             sql.append(" and b.`period` = ?");
             args.add(period.trim());
@@ -78,11 +74,7 @@ public class ExportService {
                         + "from payment p left join bill b on b.id = p.bill_id left join house h on h.id = b.house_id "
                         + "left join sys_user u on u.id = p.payer_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and h.project_id = ?");
-            args.add(scope);
-        }
+        dataScopeService.appendProjectScope(sql, "h.project_id", args);
         if (status != null && !status.isBlank()) {
             sql.append(" and p.status = ?");
             args.add(status.trim().toUpperCase());
@@ -122,11 +114,7 @@ public class ExportService {
                         + "from repair_order o join house h on h.id = o.house_id "
                         + "left join sys_user c on c.id = o.creator_id left join sys_user a on a.id = o.assignee_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and h.project_id = ?");
-            args.add(scope);
-        }
+        dataScopeService.appendProjectScope(sql, "h.project_id", args);
         if (status != null && !status.isBlank()) {
             sql.append(" and o.status = ?");
             args.add(status.trim().toUpperCase());
@@ -163,11 +151,7 @@ public class ExportService {
                 "select u.id, u.phone, u.real_name, u.user_type, u.staff_role, u.status, u.created_at "
                         + "from sys_user u where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and u.project_id = ?");
-            args.add(scope);
-        }
+        dataScopeService.appendProjectScope(sql, "u.project_id", args);
         if (userType != null && !userType.isBlank()) {
             sql.append(" and u.user_type = ?");
             args.add(userType.trim().toUpperCase());

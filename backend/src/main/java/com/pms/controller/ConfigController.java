@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.ConfigService;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端系统配置：查看、新增、修改（敏感值加密存储，修改写审计）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/configs")
 public class ConfigController {

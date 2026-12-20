@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.dto.response.BillResponse;
 import com.pms.service.BillService;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 住户账单接口。 */
+@DataScope
 @RestController
 @RequestMapping("/api/bills")
 public class BillController {

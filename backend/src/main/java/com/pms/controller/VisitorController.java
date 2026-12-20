@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.security.UserPrincipal;
 import com.pms.service.VisitorService;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 住户端访客预约接口。 */
+@DataScope
 @RestController
 @RequestMapping("/api/visitors")
 public class VisitorController {

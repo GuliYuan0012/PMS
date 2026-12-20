@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.dto.response.MyScoreResponse;
 import com.pms.security.UserPrincipal;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 卖家自查信用分。 */
+@DataScope
 @RestController
 @RequestMapping("/api/me")
 public class MyScoreController {

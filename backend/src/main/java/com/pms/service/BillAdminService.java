@@ -60,12 +60,13 @@ public class BillAdminService {
         String chargeType = (String) feeRows.get(0).get("charge_type");
         long unitPrice = ((Number) feeRows.get(0).get("unit_price_fen")).longValue();
 
-        Long scope = dataScopeService.currentProjectScope();
-        List<Map<String, Object>> houses = jdbc.queryForList(
+        StringBuilder houseSql = new StringBuilder(
                 "select h.id, h.area from house h "
-                        + "where h.status in ('NORMAL','OCCUPIED') and (? is null or h.project_id = ?) and exists ("
-                        + "  select 1 from resident r where r.house_id = h.id and r.role = 'OWNER' and r.status = 'ACTIVE')",
-                scope, scope);
+                        + "where h.status in ('NORMAL','OCCUPIED') and exists ("
+                        + "  select 1 from resident r where r.house_id = h.id and r.role = 'OWNER' and r.status = 'ACTIVE')");
+        List<Object> houseArgs = new java.util.ArrayList<>();
+        dataScopeService.appendProjectScope(houseSql, "h.project_id", houseArgs);
+        List<Map<String, Object>> houses = jdbc.queryForList(houseSql.toString(), houseArgs.toArray());
         int inserted = 0;
         int skipped = 0;
         int deducted = 0;
@@ -135,9 +136,8 @@ public class BillAdminService {
         if (houseRows.isEmpty()) {
             throw new BizException(ErrorCode.NOT_FOUND, "房屋不存在");
         }
-        Long scope = dataScopeService.currentProjectScope();
         Long projectId = ((Number) houseRows.get(0).get("project_id")).longValue();
-        if (scope != null && !scope.equals(projectId)) {
+        if (!dataScopeService.isWithinScope(projectId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权为其它小区房屋出账");
         }
         String chargeType = (String) feeRows.get(0).get("charge_type");
@@ -208,16 +208,12 @@ public class BillAdminService {
     public Map<String, Object> list(String period, String status, Long houseId, int page, int pageSize) {
         int p = page < 1 ? 1 : page;
         int size = pageSize < 1 ? 20 : Math.min(pageSize, 50);
-        Long scope = dataScopeService.currentProjectScope();
         StringBuilder sql = new StringBuilder(
                 "select b.id, b.house_id, h.building_no, h.unit_no, h.room_no, b.fee_item_id, f.name as fee_name, "
                         + "b.`period`, b.amount_fen, b.paid_fen, b.due_date, b.status "
                         + "from bill b left join house h on h.id = b.house_id left join fee_item f on f.id = b.fee_item_id where 1=1");
         List<Object> args = new java.util.ArrayList<>();
-        if (scope != null) {
-            sql.append(" and h.project_id = ?");
-            args.add(scope);
-        }
+        dataScopeService.appendProjectScope(sql, "h.project_id", args);
         if (period != null && !period.isBlank()) {
             sql.append(" and b.`period` = ?");
             args.add(period);

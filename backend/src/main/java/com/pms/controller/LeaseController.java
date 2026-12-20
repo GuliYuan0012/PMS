@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.service.LeaseService;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端租赁合同接口。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/lease")
 public class LeaseController {

@@ -51,14 +51,7 @@ public class KeyService {
                                     int page, int pageSize) {
         StringBuilder sql = new StringBuilder(BASE_SELECT);
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and k.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and k.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "k.project_id", projectId, args);
         if (houseId != null) {
             sql.append(" and k.house_id = ?");
             args.add(houseId);
@@ -96,11 +89,7 @@ public class KeyService {
         StringBuilder sql = new StringBuilder(BASE_SELECT);
         sql.append(" and k.status = 'LENT' and k.due_at is not null and k.due_at < now()");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and k.project_id = ?");
-            args.add(scope);
-        }
+        dataScopeService.appendProjectScope(sql, "k.project_id", args);
         sql.append(" order by k.due_at asc");
         return jdbc.queryForList(sql.toString(), args.toArray());
     }
@@ -258,8 +247,7 @@ public class KeyService {
     }
 
     private void checkScope(Long projectId) {
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null && !scope.equals(projectId)) {
+        if (!dataScopeService.isWithinScope(projectId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权操作其它小区的钥匙记录");
         }
     }

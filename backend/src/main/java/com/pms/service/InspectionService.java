@@ -60,14 +60,7 @@ public class InspectionService {
                         + "from inspection_plan p left join project pr on pr.id = p.project_id "
                         + "left join device d on d.id = p.device_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and p.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and p.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "p.project_id", projectId, args);
         if (status != null && !status.isBlank()) {
             sql.append(" and p.status = ?");
             args.add(status.trim());
@@ -246,14 +239,7 @@ public class InspectionService {
                         + "left join device d on d.id = o.device_id left join project pr on pr.id = pl.project_id "
                         + "left join sys_user u on u.id = o.inspector_id where o.plan_id is not null");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and pl.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and pl.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "pl.project_id", projectId, args);
         if (status != null && !status.isBlank()) {
             sql.append(" and o.status = ?");
             args.add(status.trim());
@@ -274,14 +260,7 @@ public class InspectionService {
                         + "left join project pr on pr.id = pl.project_id left join sys_user u on u.id = r.inspector_id "
                         + "where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and pl.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and pl.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "pl.project_id", projectId, args);
         if (planId != null) {
             sql.append(" and r.plan_id = ?");
             args.add(planId);
@@ -444,8 +423,7 @@ public class InspectionService {
     }
 
     private void checkScope(Long projectId) {
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null && !scope.equals(projectId)) {
+        if (!dataScopeService.isWithinScope(projectId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权操作其它小区的巡检数据");
         }
     }

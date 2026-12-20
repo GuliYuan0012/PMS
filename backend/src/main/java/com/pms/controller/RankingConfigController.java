@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.dto.request.RankingConfigRequest;
 import com.pms.security.UserPrincipal;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 排名配置管理接口。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/ranking-config")
 public class RankingConfigController {

@@ -56,14 +56,7 @@ public class ParkingService {
                         + "from parking_space s left join project p on p.id = s.project_id "
                         + "left join house h on h.id = s.house_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and s.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and s.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "s.project_id", projectId, args);
         if (spaceType != null && !spaceType.isBlank()) {
             sql.append(" and s.space_type = ?");
             args.add(spaceType.trim().toUpperCase());
@@ -163,14 +156,7 @@ public class ParkingService {
                         + "left join parking_space s on s.id = v.space_id "
                         + "left join house h on h.id = v.house_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and v.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and v.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "v.project_id", projectId, args);
         if (vehicleType != null && !vehicleType.isBlank()) {
             sql.append(" and v.vehicle_type = ?");
             args.add(vehicleType.trim().toUpperCase());
@@ -393,14 +379,7 @@ public class ParkingService {
                         + "from parking_entry_log e left join project p on p.id = e.project_id "
                         + "left join parking_space s on s.id = e.space_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and e.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and e.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "e.project_id", projectId, args);
         if (plateNo != null && !plateNo.isBlank()) {
             sql.append(" and e.plate_no like ?");
             args.add("%" + plateNo.trim().toUpperCase() + "%");
@@ -599,8 +578,7 @@ public class ParkingService {
     }
 
     private void checkScope(Long projectId) {
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null && !scope.equals(projectId)) {
+        if (!dataScopeService.isWithinScope(projectId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权操作其它小区的停车数据");
         }
     }

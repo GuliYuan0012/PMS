@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.ExcelExportUtil;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 物业侧工单审核接口（对应"商品审核"）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/repair-orders")
 public class AdminRepairOrderController {

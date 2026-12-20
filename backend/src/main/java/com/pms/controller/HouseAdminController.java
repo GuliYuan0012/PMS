@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.service.BasicDataService;
 import jakarta.validation.Valid;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 基础数据：房屋与住户关系。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/houses")
 public class HouseAdminController {

@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.dto.response.PropertyTreeResponse;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /** 房产层级：小区 → 楼栋 → 单元 → 房间。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/properties")
 public class PropertyStructureController {

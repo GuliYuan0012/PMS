@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.dto.request.ProjectRequest;
 import com.pms.dto.response.PageResult;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 小区（项目）管理接口。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/projects")
 public class ProjectAdminController {

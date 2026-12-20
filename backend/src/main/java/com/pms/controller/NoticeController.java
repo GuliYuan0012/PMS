@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.security.UserPrincipal;
 import com.pms.service.NoticeService;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 住户端公告接口：列表、详情（自动记录阅读）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/notices")
 public class NoticeController {

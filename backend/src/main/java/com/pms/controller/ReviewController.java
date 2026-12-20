@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.dto.request.CreateReviewRequest;
 import com.pms.dto.response.PageResult;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 评价接口：提交评价（住户）+ 维修工评价列表（公开）。 */
+@DataScope
 @RestController
 public class ReviewController {
 

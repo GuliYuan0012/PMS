@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.dto.request.CreateRepairOrderRequest;
 import com.pms.dto.request.UpdateRepairOrderRequest;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 住户侧工单接口（对应"商品"）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/repair-orders")
 public class RepairOrderController {

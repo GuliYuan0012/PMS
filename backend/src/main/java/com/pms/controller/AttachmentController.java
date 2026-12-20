@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.service.FileService;
 import java.util.List;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /** 统一附件接口：上传、按业务查询、软删除；管理端手动触发孤儿清理（全部委托 FileService）。 */
+@DataScope
 @RestController
 @RequestMapping("/api")
 public class AttachmentController {

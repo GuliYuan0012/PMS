@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.service.FlowEngine;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 状态流转矩阵查看 / 配置重载（ADMIN）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/flows")
 public class FlowController {

@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.service.DashboardService;
 import java.util.Map;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 经营看板接口（超管 / 物业经理）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/dashboard")
 public class DashboardController {

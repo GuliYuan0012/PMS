@@ -56,14 +56,7 @@ public class RenovationService {
                                     int page, int pageSize) {
         StringBuilder sql = new StringBuilder(BASE);
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and r.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and r.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "r.project_id", projectId, args);
         if (houseId != null) {
             sql.append(" and r.house_id = ?");
             args.add(houseId);
@@ -330,8 +323,7 @@ public class RenovationService {
     }
 
     private void checkScope(Long projectId) {
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null && !scope.equals(projectId)) {
+        if (!dataScopeService.isWithinScope(projectId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权操作其它小区的装修记录");
         }
     }

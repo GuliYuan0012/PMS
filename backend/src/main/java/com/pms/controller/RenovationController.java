@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.service.RenovationService;
 import jakarta.validation.Valid;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端装修备案：提交、审核、巡查、验收（退押金）、违规（关联 incident）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/renovations")
 public class RenovationController {

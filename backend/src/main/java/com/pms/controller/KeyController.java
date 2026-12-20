@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.service.KeyService;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端钥匙管理接口：登记、借出、归还、按房屋查询、逾期提醒。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/keys")
 public class KeyController {

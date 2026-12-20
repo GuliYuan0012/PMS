@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.service.PermissionAdminService;
 import jakarta.validation.Valid;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 权限配置接口（仅超管）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/permissions")
 public class PermissionAdminController {

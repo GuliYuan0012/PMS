@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.dto.response.UploadResponse;
@@ -19,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
  *             本接口传 businessType + businessId 时会走统一上传；不传时仅落盘并返回 URL（旧行为）。
  */
 @Deprecated
+@DataScope
 @RestController
 @RequestMapping("/api/uploads")
 public class UploadController {

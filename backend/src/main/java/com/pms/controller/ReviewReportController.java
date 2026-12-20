@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.security.UserPrincipal;
 import com.pms.service.ReviewReportService;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 评价举报接口（最小版）。 */
+@DataScope
 @RestController
 public class ReviewReportController {
 

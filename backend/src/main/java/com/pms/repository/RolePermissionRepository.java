@@ -19,10 +19,19 @@ public class RolePermissionRepository {
         this.jdbc = jdbc;
     }
 
-    /** 按角色取权限点编码列表。 */
+    /**
+     * 按角色取生效权限点编码：已授权编码 + 合并兼容映射双向展开
+     * （旧 alias code 自动补规范 canonical code，规范 code 自动补旧 alias code，保证旧 @PreAuthorize 继续生效）。
+     */
     public List<String> findCodesByRole(String role) {
         return jdbc.queryForList(
-                "SELECT permission_code FROM role_permissions WHERE role = ? ORDER BY permission_code",
-                String.class, role);
+                "SELECT DISTINCT c FROM ("
+                        + " SELECT permission_code AS c FROM role_permissions WHERE role = ?"
+                        + " UNION SELECT pa.canonical_code FROM role_permissions rp"
+                        + "   JOIN permission_alias pa ON pa.alias_code = rp.permission_code WHERE rp.role = ?"
+                        + " UNION SELECT pa.alias_code FROM role_permissions rp"
+                        + "   JOIN permission_alias pa ON pa.canonical_code = rp.permission_code WHERE rp.role = ?"
+                        + ") t ORDER BY c",
+                String.class, role, role, role);
     }
 }

@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.security.UserPrincipal;
 import com.pms.service.NoticeService;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端公告接口：CRUD + 发布 / 撤回。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/notices")
 public class AdminNoticeController {

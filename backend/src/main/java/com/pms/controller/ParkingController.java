@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.service.ParkingService;
 import jakarta.validation.Valid;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端停车管理：车位 CRUD、车辆登记、月租续费、计费规则、出入记录。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/parking")
 public class ParkingController {

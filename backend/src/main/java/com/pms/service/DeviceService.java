@@ -54,14 +54,7 @@ public class DeviceService {
                         + "from device d left join project p on p.id = d.project_id "
                         + "left join building b on b.id = d.building_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and d.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and d.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "d.project_id", projectId, args);
         if (deviceType != null && !deviceType.isBlank()) {
             sql.append(" and d.device_type = ?");
             args.add(deviceType.trim());
@@ -119,14 +112,7 @@ public class DeviceService {
                         + "where d.status <> 'SCRAPPED' and d.warranty_until between curdate() and date_add(curdate(), interval ? day)");
         List<Object> args = new ArrayList<>();
         args.add(d);
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and d.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and d.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "d.project_id", projectId, args);
         sql.append(" order by d.warranty_until asc");
         return jdbc.queryForList(sql.toString(), args.toArray());
     }
@@ -237,8 +223,7 @@ public class DeviceService {
     }
 
     private void checkScope(Long projectId) {
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null && !scope.equals(projectId)) {
+        if (!dataScopeService.isWithinScope(projectId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权操作其它小区的设备");
         }
     }

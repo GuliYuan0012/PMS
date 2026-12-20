@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.BizException;
@@ -26,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端外部通道（短信）：模板配置、发送记录、手动重试。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/sms")
 public class SmsAdminController {

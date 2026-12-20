@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.job.JobRunner;
 import com.pms.job.ScheduledJobRegistry;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端定时任务：查看注册表/上次结果、执行记录、手动触发（需 job:trigger）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/jobs")
 public class AdminJobController {

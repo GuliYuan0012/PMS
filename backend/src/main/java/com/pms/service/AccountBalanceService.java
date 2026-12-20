@@ -51,14 +51,7 @@ public class AccountBalanceService {
     public Map<String, Object> page(Long projectId, String keyword, int page, int pageSize) {
         StringBuilder sql = new StringBuilder(BASE);
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and a.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and a.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "a.project_id", projectId, args);
         if (keyword != null && !keyword.isBlank()) {
             sql.append(" and (h.building_no like ? or h.room_no like ? or u.real_name like ? or u.phone like ?)");
             String kw = "%" + keyword.trim() + "%";
@@ -101,14 +94,7 @@ public class AccountBalanceService {
                         + "from account_flow f join account_balance a on a.id = f.account_id "
                         + "left join sys_user u on u.id = f.operator_id where 1=1");
         List<Object> args = new ArrayList<>();
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and a.project_id = ?");
-            args.add(scope);
-        } else if (projectId != null) {
-            sql.append(" and a.project_id = ?");
-            args.add(projectId);
-        }
+        dataScopeService.appendProjectScopeOrRequest(sql, "a.project_id", projectId, args);
         if (accountId != null) {
             sql.append(" and f.account_id = ?");
             args.add(accountId);
@@ -326,8 +312,7 @@ public class AccountBalanceService {
     }
 
     private void checkScope(Long projectId) {
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null && !scope.equals(projectId)) {
+        if (!dataScopeService.isWithinScope(projectId)) {
             throw new BizException(ErrorCode.FORBIDDEN, "无权操作其它小区的账户");
         }
     }

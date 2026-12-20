@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.ExcelExportUtil;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 财务报表（只读聚合）：应收/实收/欠费、缴费方式分布、退款汇总、导出。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/finance")
 public class FinanceReportController {

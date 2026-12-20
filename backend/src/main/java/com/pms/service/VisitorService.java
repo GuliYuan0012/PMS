@@ -161,11 +161,7 @@ public class VisitorService {
             sql.append(" and v.status = ?");
             args.add(status);
         }
-        Long scope = dataScopeService.currentProjectScope();
-        if (scope != null) {
-            sql.append(" and h.project_id = ?");
-            args.add(scope);
-        }
+        dataScopeService.appendProjectScope(sql, "h.project_id", args);
         if (keyword != null && !keyword.isBlank()) {
             sql.append(" and (v.visitor_name like ? or v.visitor_phone like ? or v.pass_code like ?)");
             String kw = "%" + keyword.trim() + "%";

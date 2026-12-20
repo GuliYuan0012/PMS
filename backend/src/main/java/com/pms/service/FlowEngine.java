@@ -35,7 +35,7 @@ public class FlowEngine {
     private static final Logger log = LoggerFactory.getLogger(FlowEngine.class);
 
     private record Transition(String module, String from, String action, String to, Set<String> roles,
-                              boolean requiresReason, boolean enabled) {
+                              String requiredPermission, boolean requiresReason, boolean enabled) {
     }
 
     private final JdbcTemplate jdbc;
@@ -64,8 +64,8 @@ public class FlowEngine {
                 nextStates.computeIfAbsent(String.valueOf(r.get("module_code")), k -> new ArrayList<>()).add(r);
             }
             List<Map<String, Object>> trows = jdbc.queryForList(
-                    "select module_code, from_state, action, to_state, allowed_roles, requires_reason, enabled "
-                            + "from flow_transition order by module_code, sort, id");
+                    "select module_code, from_state, action, to_state, allowed_roles, required_permission, "
+                            + "requires_reason, enabled from flow_transition order by module_code, sort, id");
             for (Map<String, Object> r : trows) {
                 String module = String.valueOf(r.get("module_code"));
                 String from = r.get("from_state") == null ? "" : String.valueOf(r.get("from_state"));
@@ -80,7 +80,9 @@ public class FlowEngine {
                 }
                 boolean requiresReason = truthy(r.get("requires_reason"));
                 boolean enabled = r.get("enabled") == null || truthy(r.get("enabled"));
-                Transition t = new Transition(module, from, action, to, roles, requiresReason, enabled);
+                String requiredPerm = r.get("required_permission") == null ? null
+                        : String.valueOf(r.get("required_permission"));
+                Transition t = new Transition(module, from, action, to, roles, requiredPerm, requiresReason, enabled);
                 nextTransitions.put(key(module, from, action), t);
             }
             transitions.clear();
@@ -192,6 +194,16 @@ public class FlowEngine {
         if (auth != null && auth.getPrincipal() instanceof UserPrincipal p) {
             role = p.role() == null ? "SYSTEM" : p.role();
             userId = p.userId();
+            // 状态机操作角色 -> 权限点（当前登录用户校验；内部/系统显式调用 transitionAs/transitionSystem 不受限）
+            Transition t = find(module, from, action);
+            if (t != null && t.requiredPermission() != null) {
+                boolean has = auth.getAuthorities().stream()
+                        .anyMatch(a -> t.requiredPermission().equals(a.getAuthority()));
+                if (!has) {
+                    throw new BizException(ErrorCode.ILLEGAL_TRANSITION,
+                            "当前用户缺少流转所需权限点：" + t.requiredPermission());
+                }
+            }
         }
         return transitionAs(module, bizId, from, action, role, userId, remark);
     }
@@ -212,7 +224,8 @@ public class FlowEngine {
                     "状态 " + (from == null ? "无" : from) + " 不允许执行 " + action);
         }
         String r = role == null ? "SYSTEM" : role.toUpperCase();
-        if (!t.roles().contains("ANY") && !t.roles().contains(r)) {
+        // SYSTEM（定时任务/内部显式系统调用）不受角色/权限限制；ANY 表示任意角色
+        if (!"SYSTEM".equals(r) && !t.roles().contains("ANY") && !t.roles().contains(r)) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION,
                     "当前角色无权执行该流转：" + action + "（需要 " + t.roles() + "）");
         }
@@ -274,6 +287,7 @@ public class FlowEngine {
                         item.put("action", t.action());
                         item.put("to", t.to());
                         item.put("allowedRoles", new ArrayList<>(t.roles()));
+                        item.put("requiredPermission", t.requiredPermission());
                         item.put("requiresReason", t.requiresReason());
                         item.put("enabled", t.enabled());
                         tr.add(item);

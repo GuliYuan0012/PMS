@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.ExcelExportUtil;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 管理端登录日志查询与导出（成功/失败/锁定；不记录密码）。 */
+@DataScope
 @RestController
 @RequestMapping("/api/admin/login-logs")
 public class LoginLogController {

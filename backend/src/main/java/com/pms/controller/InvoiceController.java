@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.security.DataScope;
 import com.pms.common.ApiResponse;
 import com.pms.service.InvoiceService;
 import jakarta.validation.Valid;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** 住户端发票：缴费后申请开票、查看自己的发票。 */
+@DataScope
 @RestController
 @RequestMapping("/api/invoices")
 public class InvoiceController {
