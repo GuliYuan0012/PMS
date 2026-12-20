@@ -217,12 +217,6 @@ const routes = [
     meta: { title: '权限配置', requiresAuth: true, roles: ['ADMIN'] }
   },
   {
-    path: '/design-system',
-    name: 'design-system',
-    component: () => import('@/views/DesignSystemView.vue'),
-    meta: { title: '设计规范', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
-  },
-  {
     path: '/403',
     name: 'forbidden',
     component: () => import('@/views/ForbiddenView.vue'),
