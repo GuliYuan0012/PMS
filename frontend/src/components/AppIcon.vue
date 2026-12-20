@@ -40,6 +40,8 @@ const ICONS = {
   'trend-up': ['M3 17l6-6 4 4 8-8', 'M15 7h6v6'],
   'trend-down': ['M3 7l6 6 4-4 8 8', 'M21 17h-6v-6'],
   'trend-flat': ['M4 12h16'],
+  'chevron-right': ['M9 6l6 6-6 6'],
+  bulb: ['M9 18h6', 'M10 22h4', 'M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z'],
   dot: ['M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z']
 }
 </script>

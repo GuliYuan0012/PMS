@@ -1,67 +1,76 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { fetchMyScore } from '@/api/repair'
+import CreditInfoCard from '@/components/CreditInfoCard.vue'
+import CreditDimensionBars from '@/components/CreditDimensionBars.vue'
 
+/**
+ * 我的信用：只调用 /api/me/score（后端以登录人 principal 查询），不接收用户ID参数，
+ * 不提供查看他人分数的入口；页面对分数标注“仅本人可见”。
+ */
 const loading = ref(true)
+const error = ref(false)
 const data = ref(null)
 
-onMounted(async () => {
+async function load() {
+  loading.value = true
+  error.value = false
   try {
     data.value = await fetchMyScore()
+    if (!data.value) error.value = true
+  } catch {
+    error.value = true
   } finally {
     loading.value = false
   }
-})
-
-function statusOf(v) {
-  if (v >= 85) return 'success'
-  if (v >= 60) return ''
-  return 'exception'
 }
+
+onMounted(load)
 </script>
 
 <template>
-  <el-skeleton v-if="loading" :rows="6" animated />
-  <div v-else-if="data" class="page">
-    <el-card shadow="never">
-      <div class="summary">
-        <div>
-          <div class="label">我的信用分</div>
-          <div class="score">{{ data.score }}</div>
-        </div>
-        <el-tag effect="dark" size="large" round>{{ data.level }}</el-tag>
-      </div>
-      <el-alert
-        type="warning"
-        :closable="false"
-        show-icon
-        class="tip"
-        :title="'最该改进：' + data.suggestion"
-      />
-    </el-card>
+  <el-skeleton v-if="loading" :rows="4" animated />
+  <el-empty v-else-if="error || !data" description="信用信息暂时无法加载">
+    <el-button type="primary" plain @click="load">重新加载</el-button>
+  </el-empty>
+  <div v-else class="credit-view">
+    <CreditInfoCard
+      :score="data.score"
+      :level="data.level"
+      :suggestion="data.suggestion"
+    />
 
-    <el-card shadow="never">
-      <template #header>五维度得分</template>
-      <div v-for="d in data.dimensions" :key="d.key" class="dim">
-        <span class="dim-label">{{ d.label }}</span>
-        <el-progress
-          :percentage="d.value"
-          :status="statusOf(d.value)"
-          :stroke-width="14"
-          class="dim-bar"
-        />
-      </div>
+    <el-card shadow="never" class="dims-card">
+      <template #header>
+        <div class="dims-head">
+          <span>五维度得分</span>
+          <span class="dims-hint">满分 100 · 仅本人可见</span>
+        </div>
+      </template>
+      <CreditDimensionBars :dimensions="data.dimensions || []" />
     </el-card>
   </div>
 </template>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.summary { display: flex; align-items: center; justify-content: space-between; }
-.label { color: #909399; font-size: 13px; }
-.score { font-size: 40px; font-weight: 700; color: #409eff; line-height: 1.2; }
-.tip { margin-top: 16px; }
-.dim { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
-.dim-label { width: 96px; color: #606266; font-size: 14px; }
-.dim-bar { flex: 1; }
+.credit-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pms-spacing-16);
+}
+.dims-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pms-spacing-8);
+  flex-wrap: wrap;
+  font-size: var(--pms-font-size-16);
+  font-weight: var(--pms-font-weight-semibold);
+  color: var(--pms-color-text);
+}
+.dims-hint {
+  color: var(--pms-color-text-muted);
+  font-size: var(--pms-font-size-12);
+  font-weight: var(--pms-font-weight-regular);
+}
 </style>

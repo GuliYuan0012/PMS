@@ -17,7 +17,8 @@ export const STATUS_MODULES = Object.freeze({
   PROJECT: '小区',
   USER: '用户',
   LOGIN_RESULT: '登录结果',
-  ROOM: '房间'
+  ROOM: '房间',
+  CREDIT_LEVEL: '信用等级'
 })
 
 export const STATUS_PALETTES = Object.freeze({
@@ -109,6 +110,13 @@ export const STATUS_PALETTES = Object.freeze({
     SUCCESS: { label: '成功', tone: 'success' },
     FAIL: { label: '失败', tone: 'danger' },
     LOCKED: { label: '锁定', tone: 'warning' }
+  }),
+  // 信用等级（卖家信用）
+  CREDIT_LEVEL: Object.freeze({
+    新手: { label: '新手', tone: 'neutral' },
+    良好: { label: '良好', tone: 'primary' },
+    优秀: { label: '优秀', tone: 'success' },
+    卓越: { label: '卓越', tone: 'warning' }
   }),
   // 房间
   ROOM: Object.freeze({
