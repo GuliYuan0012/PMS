@@ -70,6 +70,7 @@ const menus = computed(() => {
       { index: '/admin/configs', label: '系统配置', icon: 'gear' },
       { index: '/admin/jobs', label: '定时任务', icon: 'clock' },
       { index: '/admin/login-logs', label: '登录日志', icon: 'list' },
+      { index: '/admin/consistency-check', label: '一致性校验', icon: 'shield' },
       { index: '/admin/invoices', label: '发票管理', icon: 'file' },
       { index: '/admin/ranking-config', label: '排名配置', icon: 'trophy' },
       { index: '/admin/finance-report', label: '财务报表', icon: 'wallet' },

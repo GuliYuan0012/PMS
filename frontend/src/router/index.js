@@ -193,6 +193,12 @@ const routes = [
   },
   // ===== 系统管理员 =====
   {
+    path: '/admin/consistency-check',
+    name: 'admin-consistency-check',
+    component: () => import('@/views/AdminConsistencyCheckView.vue'),
+    meta: { title: '一致性校验', requiresAuth: true, roles: ['ADMIN'] }
+  },
+  {
     path: '/admin/users',
     name: 'admin-users',
     component: () => import('@/views/AdminUsersView.vue'),
