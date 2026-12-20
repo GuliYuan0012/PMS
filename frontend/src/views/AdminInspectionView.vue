@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request, { TOKEN_KEY } from '@/api/request'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -11,12 +12,14 @@ import {
   generatePlanTasks, generateAllTasks, listTasks, listRecords, submitRecord
 } from '@/api/inspection'
 
+const route = useRoute()
+const router = useRouter()
 const PLAN_TYPES = { DAILY: '日检', WEEKLY: '周检', MONTHLY: '月检', YEARLY: '年检' }
 const planStatusOptions = statusOptions('INSPECTION_PLAN')
 const taskStatusOptions = statusOptions('INSPECTION_TASK')
 const resultOptions = statusOptions('INSPECTION_RESULT')
 
-const activeTab = ref('plans')
+const activeTab = ref(['plans', 'tasks', 'records'].includes(String(route.query.tab || '')) ? String(route.query.tab) : 'plans')
 
 // ---------------- 计划 ----------------
 const projects = ref([])
@@ -52,8 +55,13 @@ const token = computed(() => localStorage.getItem(TOKEN_KEY) || '')
 const uploadHeaders = computed(() => ({ Authorization: `Bearer ${token.value}` }))
 
 async function loadProjects() {
-  const data = await request.get('/admin/projects', { params: { page: 1, pageSize: 50 } })
-  projects.value = data.list || []
+  try {
+    // 使用房产结构树获取项目（STAFF/ADMIN 均有 house:read；/admin/projects 需要 project:read，员工无权限）
+    const tree = await request.get('/admin/properties/tree', { silentError: true, skipProjectScope: true })
+    projects.value = (tree || []).map((p) => ({ id: p.projectId, name: p.projectName || '小区' }))
+  } catch {
+    projects.value = []
+  }
 }
 
 async function loadDevices(projectId) {
@@ -215,21 +223,48 @@ const tasks = ref([])
 const taskTotal = ref(0)
 const taskPage = ref(1)
 const taskPageSize = ref(10)
-const taskStatusFilter = ref('PENDING')
+const taskStatusFilter = ref(String(route.query.status || 'PENDING'))
+const plannedDateFilter = ref(String(route.query.plannedDate || ''))
 
 async function loadTasks() {
   taskLoading.value = true
   try {
-    const data = await listTasks({
-      page: taskPage.value,
-      pageSize: taskPageSize.value,
-      status: taskStatusFilter.value || undefined
-    })
-    tasks.value = data.list || []
-    taskTotal.value = data.total || 0
+    if (plannedDateFilter.value) {
+      // 现有任务接口没有日期筛选：按今天计划时间聚合过滤（分页由前端切片）
+      let page = 1
+      const all = []
+      while (page <= 50) {
+        const data = await listTasks({ page, pageSize: 50, status: taskStatusFilter.value || undefined })
+        const rows = data.list || []
+        all.push(...rows)
+        if (all.length >= Number(data.total || 0) || rows.length === 0) break
+        page += 1
+      }
+      const filtered = all.filter((task) => String(task.planned_at || '').slice(0, 10) === plannedDateFilter.value)
+      taskTotal.value = filtered.length
+      const start = (taskPage.value - 1) * taskPageSize.value
+      tasks.value = filtered.slice(start, start + taskPageSize.value)
+    } else {
+      const data = await listTasks({
+        page: taskPage.value,
+        pageSize: taskPageSize.value,
+        status: taskStatusFilter.value || undefined
+      })
+      tasks.value = data.list || []
+      taskTotal.value = data.total || 0
+    }
   } finally {
     taskLoading.value = false
   }
+}
+
+function clearPlannedDate() {
+  plannedDateFilter.value = ''
+  taskPage.value = 1
+  const query = { ...route.query, tab: 'tasks' }
+  delete query.plannedDate
+  router.replace({ path: route.path, query })
+  loadTasks()
 }
 
 // ---------------- 提交巡检 ----------------
@@ -319,10 +354,7 @@ function splitImages(urls) {
 }
 
 onMounted(async () => {
-  await loadProjects()
-  await loadPlans()
-  await loadTasks()
-  await loadRecords()
+  await Promise.allSettled([loadProjects(), loadPlans(), loadTasks(), loadRecords()])
 })
 </script>
 
@@ -398,6 +430,13 @@ onMounted(async () => {
           <el-select v-model="taskStatusFilter" placeholder="全部状态" clearable style="width: 140px" @change="taskPage = 1; loadTasks()">
             <el-option v-for="opt in taskStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
+          <el-tag
+            v-if="plannedDateFilter"
+            type="warning"
+            effect="plain"
+            closable
+            @close="clearPlannedDate"
+          >计划日期：{{ plannedDateFilter }}</el-tag>
           <el-button @click="loadTasks">刷新</el-button>
           <el-button type="primary" plain style="margin-left: auto" @click="generateAll">立即生成全部计划任务</el-button>
         </div>

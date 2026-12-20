@@ -1,9 +1,13 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import request from '@/api/request'
 import { friendlyError } from '@/utils/error'
 import { getFinanceReport, downloadFinanceReport } from '@/api/finance'
+
+const route = useRoute()
+const focusArrears = computed(() => route.query.focus === 'arrears')
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -70,8 +74,14 @@ async function exportReport() {
 
 onMounted(async () => {
   defaultRange()
+  if (typeof route.query.startMonth === 'string' && route.query.startMonth) filter.startMonth = route.query.startMonth
+  if (typeof route.query.endMonth === 'string' && route.query.endMonth) filter.endMonth = route.query.endMonth
   await loadProjects()
   await load()
+  if (focusArrears.value) {
+    await nextTick()
+    document.querySelector('.stat--arrears')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
 })
 </script>
 
@@ -90,6 +100,7 @@ onMounted(async () => {
       <el-date-picker v-model="filter.endMonth" type="month" value-format="YYYY-MM" placeholder="结束月份" style="width: 140px" />
       <el-button type="primary" @click="load">查询</el-button>
       <el-button @click="defaultRange(); load()">近 12 个月</el-button>
+      <el-tag v-if="focusArrears" type="warning" effect="plain">关注：欠费</el-tag>
       <el-button type="success" :loading="exporting" style="margin-left: auto" @click="exportReport">导出 Excel</el-button>
     </div>
 
@@ -104,7 +115,7 @@ onMounted(async () => {
           <div class="stat-value">{{ yuan(data.summary.receivedFen) }}</div>
           <div class="stat-sub">收费率 {{ data.summary.collectionRate }}%</div>
         </el-card>
-        <el-card shadow="never" class="stat">
+        <el-card shadow="never" class="stat stat--arrears" :class="{ 'is-focus': focusArrears }">
           <div class="stat-label">欠费</div>
           <div class="stat-value">{{ yuan(data.summary.arrearsFen) }}</div>
         </el-card>
@@ -211,6 +222,7 @@ onMounted(async () => {
 .stat-label { color: var(--pms-muted); font-size: 13px; }
 .stat-value { font-size: 24px; font-weight: 700; margin-top: 6px; color: var(--pms-primary); }
 .stat-sub { color: var(--pms-muted); font-size: 12px; margin-top: 4px; }
+.stat.is-focus { border-color: var(--pms-color-warning); box-shadow: 0 0 0 2px var(--pms-color-warning-soft); }
 .block { margin-bottom: 16px; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 @media (max-width: 900px) {

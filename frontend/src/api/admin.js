@@ -25,3 +25,18 @@ export function confirmPayment(id) {
 export function rejectPayment(id, reason) {
   return request.post(`/admin/payments/${id}/reject`, { reason })
 }
+/** 缴费流水全量（工作台/状态筛选聚合用；复用现有 /payments/my 接口分页拉取） */
+export async function sellerPaymentsAll() {
+  const first = await paymentList(1, 50)
+  const all = [...(first.list || [])]
+  const total = Number(first.total || all.length)
+  let page = 2
+  while (all.length < total && page <= 50) {
+    const data = await paymentList(page, 50)
+    const rows = data.list || []
+    if (!rows.length) break
+    all.push(...rows)
+    page += 1
+  }
+  return all
+}

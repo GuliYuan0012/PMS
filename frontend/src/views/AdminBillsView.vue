@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { paymentList, confirmPayment, rejectPayment } from '@/api/admin'
+import { paymentList, sellerPaymentsAll, confirmPayment, rejectPayment } from '@/api/admin'
 import request from '@/api/request'
 import { PAYMENT_CHANNEL, label } from '@/utils/labels'
 import { formatDateTime, formatMoney } from '@/utils/format'
@@ -11,8 +11,11 @@ import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import { DANGER_CONFIRM } from '@/config/confirmMessages'
+import { statusLabel } from '@/config/statusMap'
 
 const route = useRoute()
+const router = useRouter()
+const statusFilter = computed(() => String(route.query.status || '').toUpperCase())
 const pageTitle = computed(() => route.query.action === 'generate' ? '账单出账' : route.query.view === 'payments' ? '缴费流水' : '费用管理')
 const pageSubtitle = computed(() => route.query.action === 'generate' ? '按账期批量生成住户账单' : route.query.view === 'payments' ? '查看并确认住户的缴费流水' : '确认或驳回住户的缴费流水')
 
@@ -63,12 +66,27 @@ async function doGenerate() {
 async function load() {
   loading.value = true
   try {
-    const data = await paymentList(page.value, pageSize.value)
-    list.value = data.list
-    total.value = data.total
+    if (statusFilter.value) {
+      // 现有 /payments/my 无状态筛选参数：工作台跳转时按状态聚合过滤（分页由前端切片）
+      const all = await sellerPaymentsAll()
+      const filtered = all.filter((row) => row.status === statusFilter.value)
+      total.value = filtered.length
+      const start = (page.value - 1) * pageSize.value
+      list.value = filtered.slice(start, start + pageSize.value)
+    } else {
+      const data = await paymentList(page.value, pageSize.value)
+      list.value = data.list
+      total.value = data.total
+    }
   } finally {
     loading.value = false
   }
+}
+
+function clearStatusFilter() {
+  const query = { ...route.query }
+  delete query.status
+  router.replace({ path: route.path, query })
 }
 
 function onPageChange({ page: nextPage, pageSize: nextSize }) {
@@ -122,6 +140,14 @@ onMounted(async () => {
 })
 
 watch(
+  () => route.query.status,
+  () => {
+    page.value = 1
+    load()
+  }
+)
+
+watch(
   () => route.query.action,
   (action) => {
     if (action === 'generate') openGenerate()
@@ -144,6 +170,14 @@ watch(
     @page-change="onPageChange"
   >
     <template #header-actions>
+      <el-tag
+        v-if="statusFilter"
+        type="warning"
+        effect="plain"
+        closable
+        style="margin-right: 8px"
+        @close="clearStatusFilter"
+      >仅看：{{ statusLabel('PAYMENT', statusFilter) }}</el-tag>
       <el-button type="primary" @click="openGenerate">批量出账</el-button>
     </template>
     <template #channel="{ row }"><span :title="row.channel">{{ label(PAYMENT_CHANNEL, row.channel) }}</span></template>

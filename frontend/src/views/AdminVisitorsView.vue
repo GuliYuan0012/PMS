@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { adminVisitors, approveVisitor, rejectVisitor, verifyVisitor } from '@/api/visitor'
 import ListPage from '@/components/ListPage.vue'
@@ -15,7 +16,8 @@ const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
-const filter = reactive({ status: 'REGISTERED', keyword: '' })
+const route = useRoute()
+const filter = reactive({ status: String(route.query.status || 'REGISTERED'), keyword: '' })
 
 const verifyDialog = ref(false)
 const verifyCode = ref('')
@@ -135,6 +137,17 @@ async function doVerify() {
     verifying.value = false
   }
 }
+
+watch(
+  () => route.query.status,
+  (status) => {
+    if (status !== undefined) {
+      filter.status = String(status || '')
+      page.value = 1
+      load()
+    }
+  }
+)
 
 onMounted(load)
 </script>

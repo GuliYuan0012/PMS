@@ -1,15 +1,21 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { pendingOrders, approveOrder, rejectOrder } from '@/api/admin'
 import { ORDER_CATEGORY, ORDER_URGENCY, label } from '@/utils/labels'
 import { formatDateTime } from '@/utils/format'
 import { DANGER_CONFIRM } from '@/config/confirmMessages'
+import { statusLabel } from '@/config/statusMap'
 import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import ResponsiveBatchActions from '@/components/ResponsiveBatchActions.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+
+const route = useRoute()
+const router = useRouter()
+const statusQuery = computed(() => String(route.query.status || '').toUpperCase())
 
 const loading = ref(false)
 const list = ref([])
@@ -67,6 +73,12 @@ function onSearch() {
   page.value = 1
   selection.value = []
   load()
+}
+
+function clearStatusQuery() {
+  const query = { ...route.query }
+  delete query.status
+  router.replace({ path: route.path, query })
 }
 
 function onReset() {
@@ -215,6 +227,13 @@ onMounted(load)
       <el-button @click="refresh">刷新</el-button>
     </template>
     <template #filters>
+      <el-tag
+        v-if="statusQuery"
+        type="warning"
+        effect="plain"
+        closable
+        @close="clearStatusQuery"
+      >仅看：{{ statusLabel('REPAIR_ORDER', statusQuery, 'admin') }}</el-tag>
       <el-select v-model="filter.category" placeholder="工单类别" clearable>
         <el-option v-for="(text, value) in ORDER_CATEGORY" :key="value" :label="text" :value="value" />
       </el-select>

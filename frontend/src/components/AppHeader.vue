@@ -82,7 +82,9 @@ function onProjectChange(value) {
 }
 
 function handleUserCommand(command) {
-  if (command === 'profile') {
+  if (command === 'workbench') {
+    router.push('/workbench')
+  } else if (command === 'profile') {
     router.push('/me/profile')
   } else if (command === 'logout') {
     handleLogout()
@@ -173,6 +175,7 @@ watch(
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item disabled>{{ roleLabel }} · {{ auth.user?.realName || '' }}</el-dropdown-item>
+              <el-dropdown-item v-if="isAdminSide" command="workbench">工作台</el-dropdown-item>
               <el-dropdown-item command="profile">个人中心</el-dropdown-item>
               <el-dropdown-item divided command="logout">退出登录</el-dropdown-item>
             </el-dropdown-menu>

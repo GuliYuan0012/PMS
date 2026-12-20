@@ -10,8 +10,8 @@ const routes = [
     redirect: () => {
       const auth = useAuthStore()
       if (!auth.isLoggedIn) return '/login'
-      if (auth.role === 'ADMIN') return '/admin/dashboard'
-      if (auth.role === 'STAFF') return '/admin/orders'
+      if (auth.role === 'ADMIN') return '/workbench'
+      if (auth.role === 'STAFF') return '/workbench'
       return '/home'
     }
   },
@@ -26,6 +26,12 @@ const routes = [
     name: 'register',
     component: () => import('@/views/RegisterView.vue'),
     meta: { title: '注册', guestOnly: true }
+  },
+  {
+    path: '/workbench',
+    name: 'workbench',
+    component: () => import('@/views/WorkbenchView.vue'),
+    meta: { title: '工作台', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
   {
     path: '/home',
