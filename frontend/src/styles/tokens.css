@@ -1,0 +1,120 @@
+/* ============================================================
+   PMS Design Tokens（CSS 变量）
+   主色 / 辅色 / 语义色 / 字号 12·14·16·20·24 /
+   间距 4·8·12·16·24 / 圆角 / 阴影 / 字体 / 布局尺寸
+   ============================================================ */
+:root {
+  /* ---------- 品牌色 ---------- */
+  --pms-color-primary: #2f6bff;
+  --pms-color-primary-hover: #1d4ed8;
+  --pms-color-primary-active: #1a43b8;
+  --pms-color-primary-soft: #eaf0ff;
+  --pms-color-primary-border: #cfdcff;
+  --pms-color-primary-light-3: #6b93ff;
+  --pms-color-primary-light-5: #9db6ff;
+  --pms-color-primary-light-7: #cfdcff;
+  --pms-color-primary-light-9: #eaf0ff;
+
+  /* 辅色（强调色） */
+  --pms-color-secondary: #7c3aed;
+  --pms-color-secondary-hover: #6d28d9;
+  --pms-color-secondary-soft: #f3e9ff;
+  --pms-color-secondary-border: #e2d4ff;
+
+  /* ---------- 语义色 ---------- */
+  --pms-color-success: #16a34a;
+  --pms-color-success-soft: #ecfdf3;
+  --pms-color-success-border: #bbf7d0;
+  --pms-color-success-light-3: #4ade80;
+  --pms-color-warning: #d97706;
+  --pms-color-warning-soft: #fff7ed;
+  --pms-color-warning-border: #fed7aa;
+  --pms-color-warning-light-3: #fbbf24;
+  --pms-color-danger: #dc2626;
+  --pms-color-danger-soft: #fef2f2;
+  --pms-color-danger-border: #fecaca;
+  --pms-color-danger-light-3: #f87171;
+  --pms-color-info: #64748b;
+  --pms-color-info-soft: #f1f5f9;
+  --pms-color-info-border: #e2e8f0;
+  --pms-color-info-light-3: #94a3b8;
+
+  /* ---------- 中性色 / 表面 ---------- */
+  --pms-color-bg: #f4f7fb;
+  --pms-color-surface: #ffffff;
+  --pms-color-surface-muted: #f7f9ff;
+  --pms-color-surface-hover: #f1f5ff;
+  --pms-color-overlay: rgba(15, 23, 42, 0.45);
+  --pms-color-text: #1f2937;
+  --pms-color-text-secondary: #4b5563;
+  --pms-color-text-muted: #6b7280;
+  --pms-color-text-placeholder: #9ca3af;
+  --pms-color-text-inverse: #ffffff;
+  --pms-color-border: #e5e9f2;
+  --pms-color-border-strong: #cbd5e1;
+  --pms-color-divider: #eef2f7;
+
+  /* ---------- 字体 ---------- */
+  --pms-font-family: "PingFang SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --pms-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* 字号（仅 12 / 14 / 16 / 20 / 24 五档） */
+  --pms-font-size-12: 12px;
+  --pms-font-size-14: 14px;
+  --pms-font-size-16: 16px;
+  --pms-font-size-20: 20px;
+  --pms-font-size-24: 24px;
+
+  --pms-font-weight-regular: 400;
+  --pms-font-weight-medium: 500;
+  --pms-font-weight-semibold: 600;
+  --pms-font-weight-bold: 700;
+  --pms-line-height-tight: 1.25;
+  --pms-line-height-base: 1.5;
+  --pms-line-height-relaxed: 1.7;
+
+  /* ---------- 间距（4 / 8 / 12 / 16 / 24） ---------- */
+  --pms-spacing-4: 4px;
+  --pms-spacing-8: 8px;
+  --pms-spacing-12: 12px;
+  --pms-spacing-16: 16px;
+  --pms-spacing-24: 24px;
+
+  /* ---------- 圆角 ---------- */
+  --pms-radius-sm: 8px;
+  --pms-radius-md: 10px;
+  --pms-radius-lg: 14px;
+  --pms-radius-xl: 18px;
+  --pms-radius-pill: 999px;
+
+  /* ---------- 阴影 ---------- */
+  --pms-shadow-sm: 0 1px 2px rgba(31, 45, 80, 0.06);
+  --pms-shadow-md: 0 6px 24px rgba(31, 45, 80, 0.08);
+  --pms-shadow-lg: 0 12px 32px rgba(31, 45, 80, 0.14);
+  --pms-shadow-focus: 0 0 0 3px rgba(47, 107, 255, 0.16);
+
+  /* ---------- 布局尺寸 ---------- */
+  --pms-header-height: 62px;
+  --pms-sidebar-width: 220px;
+  --pms-sidebar-rail-width: 76px;
+  --pms-content-max-width: 1240px;
+  --pms-drawer-width: 264px;
+
+  /* ---------- 动效 ---------- */
+  --pms-transition-fast: 0.18s ease;
+  --pms-transition-base: 0.25s ease;
+
+  /* ---------- 兼容旧变量名（既有页面继续可用） ---------- */
+  --pms-primary: var(--pms-color-primary);
+  --pms-primary-dark: var(--pms-color-primary-hover);
+  --pms-accent: var(--pms-color-secondary);
+  --pms-bg: var(--pms-color-bg);
+  --pms-card: var(--pms-color-surface);
+  --pms-text: var(--pms-color-text);
+  --pms-muted: var(--pms-color-text-muted);
+  --pms-border: var(--pms-color-border);
+  --pms-radius: var(--pms-radius-lg);
+  --pms-shadow: var(--pms-shadow-md);
+  --pms-shadow-hover: var(--pms-shadow-lg);
+}

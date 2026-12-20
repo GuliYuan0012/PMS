@@ -1,0 +1,37 @@
+/* ============================================================
+   断点配置（CSS 侧）
+   xs < 576 ≤ sm < 768 ≤ md < 992 ≤ lg < 1200 ≤ xl
+   对应 JS 镜像：src/config/breakpoints.js、src/composables/useBreakpoint.js
+   注：媒体查询不能读取 CSS 变量，断点值以注释与下方变量同时登记。
+   ============================================================ */
+:root {
+  --pms-bp-xs-min: 0px;
+  --pms-bp-sm-min: 576px;
+  --pms-bp-md-min: 768px;
+  --pms-bp-lg-min: 992px;
+  --pms-bp-xl-min: 1200px;
+}
+
+/* 显隐工具类（仅供零散场景，布局逻辑优先用 useBreakpoint） */
+.pms-only-mobile { display: none !important; }
+@media (max-width: 767.98px) {
+  .pms-hide-mobile { display: none !important; }
+  .pms-only-mobile { display: block !important; }
+}
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .pms-hide-tablet { display: none !important; }
+}
+@media (min-width: 992px) {
+  .pms-hide-desktop { display: none !important; }
+}
+
+/* 单列/多列工具：<768 强制单列（栅格组件内部也使用相同断点） */
+@media (max-width: 767.98px) {
+  .pms-stack-mobile { display: flex !important; flex-direction: column !important; }
+  .pms-single-column-mobile { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* 窄屏下隐藏次要文本 */
+@media (max-width: 575.98px) {
+  .pms-hide-xs { display: none !important; }
+}
