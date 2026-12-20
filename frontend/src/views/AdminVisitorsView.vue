@@ -6,6 +6,7 @@ import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import { formatDateTime } from '@/utils/format'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 
@@ -101,7 +102,7 @@ function rowActions(row) {
     },
     {
       key: 'reject', label: '拒绝', icon: 'x', type: 'danger',
-      confirm: `拒绝访客「${row.visitor_name}」的预约？`
+      confirm: DANGER_CONFIRM.rejectVisitor(row.visitor_name)
     }
   ]
 }
@@ -119,7 +120,7 @@ function openVerify() {
 
 async function doVerify() {
   if (!/^\d{6}$/.test(verifyCode.value)) {
-    ElMessage.warning('请输入 6 位数字预约码')
+    ElMessage.warning('请填写 6 位预约码（纯数字）')
     return
   }
   verifying.value = true

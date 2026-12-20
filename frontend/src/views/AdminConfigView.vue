@@ -65,11 +65,11 @@ function openEdit(row) {
 
 async function save() {
   if (!editingKey.value && !form.configKey) {
-    ElMessage.warning('请填写配置键')
+    ElMessage.warning('请填写配置名称')
     return
   }
   if (!editingKey.value && !form.configValue) {
-    ElMessage.warning('请填写配置值')
+    ElMessage.warning('请填写配置内容')
     return
   }
   saving.value = true

@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
+import { friendlyError } from '@/utils/error'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import {
   getPropertyTree, createBuilding, updateBuilding, deleteBuilding,
   createUnit, deleteUnit, listRooms, createRoom, updateRoom, deleteRoom,
@@ -231,7 +233,7 @@ async function saveBuilding() {
 async function removeBuilding(nodeOrBuilding) {
   const b = nodeOrBuilding?.raw || nodeOrBuilding
   try {
-    await ElMessageBox.confirm(`确认删除楼栋「${b.name}」？删除前会校验楼栋下是否仍有房间`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.deleteBuilding(b.name), '删除确认', { type: 'warning' })
   } catch {
     return
   }
@@ -239,8 +241,8 @@ async function removeBuilding(nodeOrBuilding) {
     await deleteBuilding(b.buildingId)
     ElMessage.success('已删除')
     await loadTree()
-  } catch (e) {
-    handleBizError(e)
+  } catch {
+    // 错误提示由请求拦截器统一显示
   }
 }
 
@@ -270,7 +272,7 @@ async function saveUnit() {
 async function removeUnit(nodeOrUnit) {
   const u = nodeOrUnit?.raw || nodeOrUnit
   try {
-    await ElMessageBox.confirm(`确认删除单元「${u.name}」？删除前会校验单元下是否仍有房间`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.deleteUnit(u.name), '删除确认', { type: 'warning' })
   } catch {
     return
   }
@@ -283,8 +285,8 @@ async function removeUnit(nodeOrUnit) {
       roomTotal.value = 0
     }
     await loadTree()
-  } catch (e) {
-    handleBizError(e)
+  } catch {
+    // 错误提示由请求拦截器统一显示
   }
 }
 
@@ -295,7 +297,7 @@ const roomForm = reactive({ roomNo: '', area: null, layout: '', roomType: 'RESID
 
 function openCreateRoom() {
   if (!selectedUnit.value) {
-    ElMessage.warning('请先在左侧选择单元')
+    ElMessage.warning('请先在左侧选择一个单元')
     return
   }
   editingRoomId.value = null
@@ -318,7 +320,7 @@ async function saveRoom() {
     return
   }
   if (!roomForm.area || Number(roomForm.area) <= 0) {
-    ElMessage.warning('建筑面积必须大于 0')
+    ElMessage.warning('建筑面积要大于 0')
     return
   }
   const payload = { ...roomForm, area: Number(roomForm.area) }
@@ -341,8 +343,8 @@ async function removeRoom(row) {
     if (rooms.value.length === 1 && roomPage.value > 1) roomPage.value -= 1
     await loadRooms()
     await loadTree()
-  } catch (e) {
-    handleBizError(e)
+  } catch {
+    // 错误提示由请求拦截器统一显示
   }
 }
 
@@ -351,7 +353,7 @@ function roomActions(row) {
     { key: 'edit', label: '编辑', icon: 'edit' },
     {
       key: 'delete', label: '删除', icon: 'trash', type: 'danger',
-      confirm: `确认删除房间「${row.roomNo}」？若已绑定业主或存在未结清账单，将无法删除。`
+      confirm: DANGER_CONFIRM.deleteRoom(row.roomNo)
     }
   ]
 }
@@ -359,19 +361,6 @@ function roomActions(row) {
 function onRoomAction(key, row) {
   if (key === 'edit') openEditRoom(row)
   else if (key === 'delete') removeRoom(row)
-}
-
-/** 把 42201 等业务码转成更友好的说明 */
-function handleBizError(e) {
-  const body = e?.response?.data
-  if (!body) return
-  if (body.code === 42201) {
-    ElMessageBox.alert(
-      (body.message || '当前操作被业务规则拒绝') + '。若需继续，请先解绑相关住户并结清对应账单。',
-      '无法完成操作',
-      { type: 'warning', confirmButtonText: '知道了' }
-    )
-  }
 }
 
 // ---------------- Excel 导入 ----------------
@@ -388,7 +377,7 @@ const failureColumns = [
 
 function openImport() {
   if (!selectedUnit.value) {
-    ElMessage.warning('请先在左侧选择单元')
+    ElMessage.warning('请先在左侧选择一个单元')
     return
   }
   importFile.value = null
@@ -406,7 +395,7 @@ function onFileRemove() {
 
 async function doImport() {
   if (!importFile.value) {
-    ElMessage.warning('请选择 Excel 文件')
+    ElMessage.warning('请选择要导入的 Excel 文件')
     return
   }
   importing.value = true
@@ -430,8 +419,8 @@ async function doImport() {
 async function onDownloadTemplate() {
   try {
     await downloadRoomTemplate()
-  } catch {
-    ElMessage.error('模板下载失败，请确认已登录')
+  } catch (e) {
+    ElMessage.error(friendlyError(e, { audience: 'admin' }))
   }
 }
 

@@ -9,6 +9,7 @@ import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 
 const loading = ref(false)
 const list = ref([])
@@ -43,7 +44,7 @@ async function openGenerate() {
 
 async function doGenerate() {
   if (!genForm.period || !genForm.feeItemId) {
-    ElMessage.warning('请选择账期与费用项')
+    ElMessage.warning('请选择账期和费用项目')
     return
   }
   const r = await request.post('/admin/bills/generate', {
@@ -88,7 +89,7 @@ function openReject(row) {
 
 async function submitReject() {
   if (!reason.value.trim()) {
-    ElMessage.warning('请填写驳回理由')
+    ElMessage.warning('请填写驳回原因')
     return
   }
   await rejectPayment(current.value.id, reason.value)
@@ -100,8 +101,8 @@ async function submitReject() {
 function rowActions(row) {
   if (row.status !== 'SUCCESS') return []
   return [
-    { key: 'confirm', label: '确认收款', icon: 'check', type: 'success', confirm: `确认已收到该笔 ${formatMoney(row.amountFen)} 的款项？` },
-    { key: 'reject', label: '驳回', icon: 'x', type: 'danger', confirm: `确认驳回该笔 ${formatMoney(row.amountFen)} 的缴费？确认后需填写驳回理由` }
+    { key: 'confirm', label: '确认收款', icon: 'check', type: 'success', confirm: `确认已收到该笔 ${formatMoney(row.amountFen)} 的款项？确认后该账单会继续按已缴金额结算。` },
+    { key: 'reject', label: '驳回', icon: 'x', type: 'danger', confirm: DANGER_CONFIRM.rejectPayment(formatMoney(row.amountFen)) }
   ]
 }
 

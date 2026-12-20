@@ -85,7 +85,7 @@ async function load() {
     renderCharts()
     setupResizeObserver()
   } catch {
-    ElMessage.error('看板数据加载失败')
+    // 错误提示由请求拦截器统一显示（管理端技术错误含 requestId）
   } finally {
     loading.value = false
   }

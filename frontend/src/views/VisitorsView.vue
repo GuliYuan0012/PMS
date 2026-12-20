@@ -75,7 +75,7 @@ const { submitting: saving, run: runSave } = useSubmitGuard(async () => {
     return
   }
   if (!form.visitorName || !/^1\d{10}$/.test(form.visitorPhone)) {
-    ElMessage.warning('请填写访客姓名与 11 位手机号')
+    ElMessage.warning('请填写访客姓名和手机号（手机号需为 11 位数字）')
     return
   }
   if (!form.visitAt) {

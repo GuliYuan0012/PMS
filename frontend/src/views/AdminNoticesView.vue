@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import {
   adminNotices, createNotice, updateNotice, publishNotice,
   revokeNotice, deleteNotice, noticeReads
@@ -81,11 +82,11 @@ function openEdit(row) {
 
 async function save() {
   if (!form.title || !form.content) {
-    ElMessage.warning('请填写标题与内容')
+    ElMessage.warning('请填写公告标题和正文')
     return
   }
   if (form.scopeType === 'BUILDING' && !form.scopeValue) {
-    ElMessage.warning('按楼栋发布时请选择楼栋')
+    ElMessage.warning('选择按楼栋发布时，请选择楼栋')
     return
   }
   saving.value = true
@@ -127,7 +128,7 @@ async function publish(row) {
 
 async function revoke(row) {
   try {
-    await ElMessageBox.confirm(`确认撤回公告「${row.title}」？撤回后住户端立即不可见`, '撤回确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.revokeNotice(row.title), '撤回确认', { type: 'warning' })
   } catch {
     return
   }
@@ -142,7 +143,7 @@ async function revoke(row) {
 
 async function remove(row) {
   try {
-    await ElMessageBox.confirm(`确认删除草稿「${row.title}」？`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.deleteNoticeDraft(row.title), '删除确认', { type: 'warning' })
   } catch {
     return
   }

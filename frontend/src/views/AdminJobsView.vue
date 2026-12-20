@@ -27,7 +27,7 @@ async function load() {
 async function trigger(row) {
   try {
     await ElMessageBox.confirm(
-      `确定立即手动执行任务「${row.job_name}」吗？执行结果会写入注册表并记录审计（JOB_TRIGGER）。`,
+      `确定立即手动执行任务「${row.job_name}」吗？执行结果会写入任务记录并保留审计日志。`,
       '手动触发', { type: 'warning', confirmButtonText: '执行', cancelButtonText: '取消' })
   } catch {
     return
@@ -40,7 +40,7 @@ async function trigger(row) {
     } else if (result.status === 'SKIPPED') {
       ElMessage.warning(result.message || '任务正在其他实例执行，已跳过')
     } else {
-      ElMessage.error(`执行失败：${result.message || ''}`)
+      ElMessage.error('任务执行失败了，请稍后重试；可在执行记录中查看原因')
     }
     await load()
   } catch {

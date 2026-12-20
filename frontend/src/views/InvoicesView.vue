@@ -66,11 +66,11 @@ function onPaymentChange() {
 
 async function submit() {
   if (!form.paymentId || !form.title) {
-    ElMessage.warning('请选择缴费记录并填写发票抬头')
+    ElMessage.warning('请选择缴费记录，并填写发票抬头')
     return
   }
   if (form.invoiceType === 'SPECIAL' && !form.taxNo) {
-    ElMessage.warning('增值税专用发票必须填写税号')
+    ElMessage.warning('开专用发票需要填写税号，请补充后再提交')
     return
   }
   saving.value = true

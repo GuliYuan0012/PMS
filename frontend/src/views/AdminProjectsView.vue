@@ -6,6 +6,7 @@ import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 
 const loading = ref(false)
 const list = ref([])
@@ -97,11 +98,11 @@ function openEdit(row) {
 
 async function save() {
   if (!form.name || !form.address) {
-    ElMessage.warning('请填写小区名称与地址')
+    ElMessage.warning('请填写小区名称和地址')
     return
   }
   if (!form.area || Number(form.area) <= 0) {
-    ElMessage.warning('占地面积必须大于 0')
+    ElMessage.warning('占地面积要大于 0')
     return
   }
   saving.value = true
@@ -138,7 +139,7 @@ async function remove(row) {
 function rowActions(row) {
   return [
     { key: 'edit', label: '编辑', icon: 'edit' },
-    { key: 'delete', label: '删除', icon: 'trash', type: 'danger', confirm: `确认删除小区「${row.name}」？` }
+    { key: 'delete', label: '删除', icon: 'trash', type: 'danger', confirm: DANGER_CONFIRM.deleteProject(row.name) }
   ]
 }
 

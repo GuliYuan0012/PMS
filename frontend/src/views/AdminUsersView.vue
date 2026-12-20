@@ -6,6 +6,7 @@ import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
@@ -93,7 +94,7 @@ function rowActions(row) {
       tooltip: '禁用账号',
       icon: 'ban',
       type: 'danger',
-      confirm: `确认禁用「${row.realName}」的账号？禁用后该账号将无法登录`
+      confirm: DANGER_CONFIRM.disableUser(row.realName)
     }]
   }
   return [{
@@ -102,7 +103,7 @@ function rowActions(row) {
     tooltip: '启用账号',
     icon: 'check',
     type: 'success',
-    confirm: `确认启用「${row.realName}」的账号？`
+    confirm: DANGER_CONFIRM.enableUser(row.realName)
   }]
 }
 

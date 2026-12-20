@@ -1,4 +1,5 @@
 import request, { TOKEN_KEY } from './request'
+import { resolveFetchFailure } from '@/utils/error'
 
 /** 财务报表聚合数据 */
 export function getFinanceReport(params) {
@@ -16,7 +17,7 @@ export async function downloadFinanceReport(params) {
     headers: token ? { Authorization: `Bearer ${token}` } : {}
   })
   if (!resp.ok) {
-    throw new Error('财报导出失败')
+    throw await resolveFetchFailure(resp, { audience: 'admin' })
   }
   const blob = await resp.blob()
   let fileName = 'finance-report.xlsx'

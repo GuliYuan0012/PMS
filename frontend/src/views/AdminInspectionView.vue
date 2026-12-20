@@ -4,6 +4,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request, { TOKEN_KEY } from '@/api/request'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
+import { resolveErrorMessage } from '@/config/errorCodes'
 import {
   listPlans, createPlan, updatePlan, changePlanStatus, deletePlan,
   generatePlanTasks, generateAllTasks, listTasks, listRecords, submitRecord
@@ -116,15 +118,15 @@ function onPlanProjectChange() {
 
 async function savePlan() {
   if (!planForm.name || !planForm.projectId) {
-    ElMessage.warning('请填写计划名称并选择小区')
+    ElMessage.warning('请填写计划名称，并选择小区')
     return
   }
   if (planForm.targetMode === 'device' && !planForm.deviceId) {
-    ElMessage.warning('请选择设备，或切换为区域巡检')
+    ElMessage.warning('请选择设备，或者改为按区域巡检')
     return
   }
   if (planForm.targetMode === 'area' && !planForm.area) {
-    ElMessage.warning('请填写巡检区域')
+    ElMessage.warning('请填写巡检区域名称')
     return
   }
   savingPlan.value = true
@@ -159,7 +161,7 @@ async function savePlan() {
 async function togglePlanStatus(row) {
   const to = row.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE'
   try {
-    await ElMessageBox.confirm(`确认${to === 'ACTIVE' ? '启用' : '暂停'}计划「${row.name}」？`, '状态变更')
+    await ElMessageBox.confirm(to === 'ACTIVE' ? `确认启用巡检计划「${row.name}」？启用后会自动按周期生成任务。` : DANGER_CONFIRM.pauseInspectionPlan(row.name), '状态变更', { type: to === 'ACTIVE' ? 'info' : 'warning' })
   } catch {
     return
   }
@@ -174,7 +176,7 @@ async function togglePlanStatus(row) {
 
 async function removePlan(row) {
   try {
-    await ElMessageBox.confirm(`确认删除计划「${row.name}」？该计划未完成的任务会被取消。`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.deleteInspectionPlan(row.name), '删除确认', { type: 'warning' })
   } catch {
     return
   }
@@ -250,7 +252,7 @@ function onUploadSuccess(resp) {
   if (resp && resp.code === 0 && resp.data && resp.data.url) {
     submitForm.images.push(resp.data.url)
   } else {
-    ElMessage.error((resp && resp.message) || '图片上传失败')
+    ElMessage.error(resolveErrorMessage({ code: resp?.code, message: resp?.message, audience: 'admin' }))
   }
 }
 
@@ -261,7 +263,7 @@ function onUploadRemove(file) {
 
 async function doSubmit() {
   if (submitForm.result === 'ABNORMAL' && !submitForm.abnormalDesc.trim()) {
-    ElMessage.warning('异常结果必须填写异常描述')
+    ElMessage.warning('巡检结果为异常时，请填写异常说明')
     return
   }
   submitting.value = true

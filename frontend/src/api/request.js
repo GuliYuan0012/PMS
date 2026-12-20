@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
-import { resolveErrorMessage } from '@/config/errorCodes'
+import { resolveErrorMessage, OPERATION_TOO_FAST_MESSAGE } from '@/config/errorCodes'
+import { currentAudience, requestIdOf } from '@/utils/error'
 import { beginRequest, endRequest } from '@/composables/useRequestLoading'
 import { mobileReadonly } from '@/utils/pageMode'
 
@@ -49,10 +50,11 @@ function mutationKey(config) {
   return `${method} ${config.url || ''} ${params || ''} ${data || ''}`
 }
 
-function attachBizError(error, code, backendMessage, friendlyMessage) {
+function attachBizError(error, code, backendMessage, friendlyMessage, requestId = '') {
   error.bizCode = code
   error.bizMessage = backendMessage || friendlyMessage || ''
   error.friendlyMessage = friendlyMessage || backendMessage || ''
+  error.requestId = requestId || ''
   return error
 }
 
@@ -111,24 +113,27 @@ request.interceptors.response.use(
 
     const body = response.data
     const config = response.config || {}
+    const audience = currentAudience()
+    const requestId = requestIdOf(response)
     if (!body || typeof body.code === 'undefined') {
-      notifyError('响应格式不正确，请稍后重试')
-      return Promise.reject(new Error('INVALID_RESPONSE'))
+      const message = resolveErrorMessage({ technical: true, audience, requestId })
+      notifyError(message)
+      return Promise.reject(attachBizError(new Error('INVALID_RESPONSE'), undefined, '', message, requestId))
     }
 
     const login = isLoginConfig(config)
     if (body.code === 1002) {
-      const message = resolveErrorMessage({ code: 1002, message: body.message, login })
+      const message = resolveErrorMessage({ code: 1002, message: body.message, login, audience, requestId })
       notifyError(message)
-      const err = attachBizError(new Error(message), 1002, body.message, message)
+      const err = attachBizError(new Error(message), 1002, body.message, message, requestId)
       if (!login) handleUnauthorized()
       return Promise.reject(err)
     }
 
     if (body.code !== 0) {
-      const message = resolveErrorMessage({ code: body.code, message: body.message, login })
+      const message = resolveErrorMessage({ code: body.code, message: body.message, login, audience, requestId })
       notifyError(message)
-      return Promise.reject(attachBizError(new Error(message), body.code, body.message, message))
+      return Promise.reject(attachBizError(new Error(message), body.code, body.message, message, requestId))
     }
 
     return body.data
@@ -145,7 +150,7 @@ request.interceptors.response.use(
       return Promise.reject(error)
     }
     if (error.isDuplicateSubmit) {
-      notifyInfo('操作正在处理中，请勿重复提交')
+      notifyInfo(OPERATION_TOO_FAST_MESSAGE)
       return Promise.reject(error)
     }
 
@@ -159,24 +164,26 @@ request.interceptors.response.use(
     const login = isLoginConfig(config)
     const timeout = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
     const network = !error.response
+    const audience = currentAudience()
+    const requestId = requestIdOf(error)
 
     if (login) {
       // 登录接口：不触发“登录失效”跳转，展示具体原因（密码错误/账号锁定/禁用）
-      const message = resolveErrorMessage({ code: code ?? status, status, message: body?.message, login: true, timeout, network })
+      const message = resolveErrorMessage({ code: code ?? status, status, message: body?.message, login: true, timeout, network, audience, requestId })
       notifyError(message)
-      return Promise.reject(attachBizError(error, code ?? status, body?.message, message))
+      return Promise.reject(attachBizError(error, code ?? status, body?.message, message, requestId))
     }
 
     if (status === 401 || code === 1002) {
-      const message = resolveErrorMessage({ code: 1002, status: 401, message: body?.message })
+      const message = resolveErrorMessage({ code: 1002, status: 401, message: body?.message, audience, requestId })
       notifyError(message)
       handleUnauthorized()
-      return Promise.reject(attachBizError(error, code ?? 1002, body?.message, message))
+      return Promise.reject(attachBizError(error, code ?? 1002, body?.message, message, requestId))
     }
 
-    const message = resolveErrorMessage({ code, status, message: body?.message, timeout, network })
+    const message = resolveErrorMessage({ code, status, message: body?.message, timeout, network, audience, requestId })
     if (!config.silentError) notifyError(message)
-    return Promise.reject(attachBizError(error, code ?? status, body?.message, message))
+    return Promise.reject(attachBizError(error, code ?? status, body?.message, message, requestId))
   }
 )
 

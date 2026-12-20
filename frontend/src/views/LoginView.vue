@@ -15,12 +15,12 @@ const form = reactive({ phone: '', password: '' })
 
 const rules = {
   phone: [
-    { required: true, message: '请输入学号/手机号', trigger: 'blur' },
-    { pattern: /^\d{7,12}$/, message: '必须是 7~12 位数字', trigger: 'blur' }
+    { required: true, message: '请填写手机号或学号', trigger: 'blur' },
+    { pattern: /^\d{7,12}$/, message: '手机号或学号应为 7~12 位数字', trigger: 'blur' }
   ],
   password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 8, message: '密码至少 8 位', trigger: 'blur' }
+    { required: true, message: '请填写密码', trigger: 'blur' },
+    { min: 8, message: '密码至少需要 8 位', trigger: 'blur' }
   ]
 }
 

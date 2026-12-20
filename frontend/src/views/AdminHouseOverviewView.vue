@@ -102,7 +102,7 @@ async function loadHouses() {
     }
     houses.value = all
   } catch {
-    ElMessage.error('加载房屋数据失败')
+    // 错误提示由请求拦截器统一显示（管理端技术错误含 requestId）
   } finally {
     loading.value = false
   }

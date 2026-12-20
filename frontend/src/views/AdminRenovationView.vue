@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import {
   listRenovations, createRenovation, updateRenovation, deleteRenovation,
   reviewRenovation, patrolRenovation, renovationPatrols, acceptRenovation, violationRenovation
@@ -99,7 +100,7 @@ function openEdit(row) {
 
 async function save() {
   if (!form.houseId || !form.ownerName || !form.startDate || !form.endDate) {
-    ElMessage.warning('请填写房屋、业主与开完工日期')
+    ElMessage.warning('请填写房屋、业主和开完工日期')
     return
   }
   saving.value = true
@@ -133,6 +134,13 @@ function openReview(row) {
 }
 
 async function doReview() {
+  if (!reviewForm.approved) {
+    try {
+      await ElMessageBox.confirm(DANGER_CONFIRM.rejectRenovation(reviewTarget.value.id), '驳回确认', { type: 'warning' })
+    } catch {
+      return
+    }
+  }
   try {
     await reviewRenovation(reviewTarget.value.id, { approved: reviewForm.approved, remark: reviewForm.remark || null })
     ElMessage.success(reviewForm.approved ? '已通过，房屋标记为装修中' : '已驳回')
@@ -217,7 +225,7 @@ async function doViolation() {
 
 async function remove(row) {
   try {
-    await ElMessageBox.confirm(`确认删除装修备案 #${row.id}？（仅备案中可删）`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.deleteRenovation(row.id), '删除确认', { type: 'warning' })
   } catch {
     return
   }

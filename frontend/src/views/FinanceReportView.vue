@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/api/request'
+import { friendlyError } from '@/utils/error'
 import { getFinanceReport, downloadFinanceReport } from '@/api/finance'
 
 const loading = ref(false)
@@ -60,8 +61,8 @@ async function exportReport() {
       endMonth: filter.endMonth || undefined
     })
     ElMessage.success('报表已导出（文件名为 finance-report_时间戳.xlsx）')
-  } catch {
-    ElMessage.error('导出失败，请确认已登录且具备导出权限')
+  } catch (e) {
+    ElMessage.error(friendlyError(e, { audience: 'admin' }))
   } finally {
     exporting.value = false
   }

@@ -1,4 +1,5 @@
 import request, { TOKEN_KEY } from './request'
+import { resolveFetchFailure } from '@/utils/error'
 
 export function listLoginLogs(params) {
   return request.get('/admin/login-logs', { params })
@@ -15,7 +16,7 @@ export async function downloadLoginLogs(params) {
     headers: token ? { Authorization: `Bearer ${token}` } : {}
   })
   if (!resp.ok) {
-    throw new Error('登录日志导出失败')
+    throw await resolveFetchFailure(resp, { audience: 'admin' })
   }
   const blob = await resp.blob()
   let fileName = 'login-logs.xlsx'

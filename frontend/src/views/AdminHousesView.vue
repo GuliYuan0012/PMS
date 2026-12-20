@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
 import { CHARGE_TYPE, label } from '@/utils/labels'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 
 const tab = ref('houses')
 const loading = ref(false)
@@ -65,7 +66,7 @@ async function openResidents(row) {
 
 async function bind() {
   if (!bindForm.userId) {
-    ElMessage.warning('请填写用户 ID')
+    ElMessage.warning('请填写用户编号')
     return
   }
   await request.post(`/admin/houses/${currentHouse.value.id}/residents`, {
@@ -78,7 +79,7 @@ async function bind() {
 
 async function unbind(row) {
   try {
-    await ElMessageBox.confirm(`确认解绑「${row.real_name || row.user_id}」？`, '解绑确认')
+    await ElMessageBox.confirm(DANGER_CONFIRM.unbindResident(row.real_name || '该住户'), '解绑确认', { type: 'warning' })
   } catch {
     return
   }

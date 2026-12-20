@@ -77,7 +77,7 @@ function openCreate() {
 
 const { submitting, run: runSubmit } = useSubmitGuard(async () => {
   if (!form.description.trim()) {
-    ElMessage.warning('请填写问题描述')
+    ElMessage.warning('请说明需要维修的问题')
     return
   }
   const created = await createRepairOrder({

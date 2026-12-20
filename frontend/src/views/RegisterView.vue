@@ -18,7 +18,7 @@ const form = reactive({
 
 function validateConfirm(rule, value, callback) {
   if (value !== form.password) {
-    callback(new Error('两次输入的密码不一致'))
+    callback(new Error('两次输入的密码不一样，请检查后再试'))
   } else {
     callback()
   }
@@ -26,19 +26,19 @@ function validateConfirm(rule, value, callback) {
 
 const rules = {
   phone: [
-    { required: true, message: '请输入学号/手机号', trigger: 'blur' },
-    { pattern: /^\d{7,12}$/, message: '必须是 7~12 位数字', trigger: 'blur' }
+    { required: true, message: '请填写手机号或学号', trigger: 'blur' },
+    { pattern: /^\d{7,12}$/, message: '手机号或学号应为 7~12 位数字', trigger: 'blur' }
   ],
   realName: [
-    { required: true, message: '请输入昵称', trigger: 'blur' },
-    { min: 2, max: 20, message: '长度必须在 2~20 之间', trigger: 'blur' }
+    { required: true, message: '请填写昵称', trigger: 'blur' },
+    { min: 2, max: 20, message: '昵称需要 2~20 个字', trigger: 'blur' }
   ],
   password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-    { pattern: /^(?=.*[A-Za-z])(?=.*\d).{8,}$/, message: '至少 8 位，且同时包含字母和数字', trigger: 'blur' }
+    { required: true, message: '请设置登录密码', trigger: 'blur' },
+    { pattern: /^(?=.*[A-Za-z])(?=.*\d).{8,}$/, message: '密码至少 8 位，并且同时包含字母和数字', trigger: 'blur' }
   ],
   confirmPassword: [
-    { required: true, message: '请再次输入密码', trigger: 'blur' },
+    { required: true, message: '请再输入一次密码', trigger: 'blur' },
     { validator: validateConfirm, trigger: 'blur' }
   ]
 }

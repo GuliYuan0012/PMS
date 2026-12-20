@@ -1,5 +1,5 @@
-import request from './request'
-import { TOKEN_KEY } from './request'
+import request, { TOKEN_KEY } from './request'
+import { resolveFetchFailure } from '@/utils/error'
 
 /** 房产层级树（小区 → 楼栋 → 单元 → 房间） */
 export function getPropertyTree(projectId) {
@@ -65,7 +65,7 @@ export async function downloadRoomTemplate() {
     headers: token ? { Authorization: `Bearer ${token}` } : {}
   })
   if (!resp.ok) {
-    throw new Error('模板下载失败')
+    throw await resolveFetchFailure(resp, { audience: 'admin' })
   }
   const blob = await resp.blob()
   const url = URL.createObjectURL(blob)

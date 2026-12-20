@@ -10,6 +10,8 @@ import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
+import { resolveErrorMessage } from '@/config/errorCodes'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import { formatDate, formatMoney } from '@/utils/format'
 
 const leaseStatusOptions = statusOptions('LEASE_CONTRACT')
@@ -193,7 +195,7 @@ function onUploadSuccess(resp) {
   if (resp && resp.code === 0 && resp.data && resp.data.url) {
     form.attachments.push(resp.data.url)
   } else {
-    ElMessage.error((resp && resp.message) || '附件上传失败')
+    ElMessage.error(resolveErrorMessage({ code: resp?.code, message: resp?.message, audience: 'admin' }))
   }
 }
 
@@ -204,11 +206,11 @@ function onUploadRemove(file) {
 
 async function save() {
   if (!form.lessorName || !form.houseId || !form.lesseeResidentId || !form.startDate || !form.endDate) {
-    ElMessage.warning('请填写出租人、房屋、承租人、租期')
+    ElMessage.warning('请填写出租人、房屋、承租人和租期')
     return
   }
   if (!form.rentYuan || Number(form.rentYuan) <= 0) {
-    ElMessage.warning('租金必须大于 0')
+    ElMessage.warning('租金要大于 0')
     return
   }
   saving.value = true
@@ -242,7 +244,7 @@ async function save() {
 
 async function terminate(row) {
   try {
-    await ElMessageBox.confirm(`确认终止合同 #${row.id}？终止后房屋将释放为「空置」。`, '终止确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.terminateLease(row.id), '终止确认', { type: 'warning' })
   } catch {
     return
   }
@@ -271,7 +273,7 @@ async function bill(row) {
 
 async function remove(row) {
   try {
-    await ElMessageBox.confirm(`确认删除合同 #${row.id}？（仅非生效合同可删除）`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.deleteLease(row.id), '删除确认', { type: 'warning' })
   } catch {
     return
   }

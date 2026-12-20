@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { pendingOrders, approveOrder, rejectOrder } from '@/api/admin'
 import { ORDER_CATEGORY, ORDER_URGENCY, label } from '@/utils/labels'
 import { formatDateTime } from '@/utils/format'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import ResponsiveBatchActions from '@/components/ResponsiveBatchActions.vue'
@@ -100,7 +101,7 @@ async function submit() {
     ElMessage.success('已审核通过并派单')
   } else {
     if (!form.reason.trim()) {
-      ElMessage.warning('请填写驳回理由')
+      ElMessage.warning('请填写驳回原因，住户会看到这条说明')
       return
     }
     await rejectOrder(current.value.id, form.reason)
@@ -116,7 +117,7 @@ function rowActions(row) {
     { key: 'approve', label: '通过派单', icon: 'check', type: 'success', confirm: false },
     {
       key: 'reject', label: '驳回', icon: 'x', type: 'danger',
-      confirm: `确认驳回工单 #${row.id}？确认后需填写驳回理由`
+      confirm: DANGER_CONFIRM.rejectOrder(row.id)
     }
   ]
 }
@@ -156,14 +157,14 @@ async function handleBatch(action) {
     let reason = ''
     try {
       const res = await ElMessageBox.prompt(
-        '请输入批量驳回理由（将应用到所选工单）', '批量驳回',
+        DANGER_CONFIRM.batchRejectOrders(rows.length) + '\n请输入驳回理由（将应用到所选工单）。', '批量驳回',
         {
           type: 'warning',
           confirmButtonText: '确认驳回',
           cancelButtonText: '取消',
           inputType: 'textarea',
           inputPlaceholder: '如：信息不完整，请补充描述',
-          inputValidator: (v) => (v && v.trim() ? true : '请填写驳回理由')
+          inputValidator: (v) => (v && v.trim() ? true : '请填写驳回原因，住户会看到这条说明')
         }
       )
       reason = res.value.trim()

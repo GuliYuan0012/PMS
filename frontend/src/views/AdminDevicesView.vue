@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusLabel, statusOptions } from '@/config/statusMap'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import {
   listDevices, warrantyExpiring, createDevice, updateDevice,
   changeDeviceStatus, deleteDevice
@@ -138,7 +139,7 @@ function onProjectChange() {
 
 async function save() {
   if (!form.name || !form.projectId) {
-    ElMessage.warning('请填写设备名称并选择所属小区')
+    ElMessage.warning('请填写设备名称，并选择所属小区')
     return
   }
   saving.value = true
@@ -176,8 +177,18 @@ function openStatus(row) {
 
 async function saveStatus() {
   if (statusTarget.value.status === newStatus.value) {
-    ElMessage.warning('状态没有变化')
+    ElMessage.warning('设备状态没有变化')
     return
+  }
+  if (newStatus.value === 'SCRAPPED' || newStatus.value === 'DISABLED') {
+    try {
+      const msg = newStatus.value === 'SCRAPPED'
+        ? DANGER_CONFIRM.scrapDevice(statusTarget.value.name)
+        : DANGER_CONFIRM.disableDevice(statusTarget.value.name)
+      await ElMessageBox.confirm(msg, '状态变更确认', { type: 'warning' })
+    } catch {
+      return
+    }
   }
   try {
     await changeDeviceStatus(statusTarget.value.id, newStatus.value)
@@ -192,7 +203,7 @@ async function saveStatus() {
 
 async function remove(row) {
   try {
-    await ElMessageBox.confirm(`确认删除设备「${row.name}」？删除前会校验该设备是否存在未完成巡检单。`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.deleteDevice(row.name), '删除确认', { type: 'warning' })
   } catch {
     return
   }
@@ -201,11 +212,8 @@ async function remove(row) {
     ElMessage.success('已删除')
     await load()
     await loadReminders()
-  } catch (e) {
-    const body = e?.response?.data
-    if (body?.code === 42201) {
-      ElMessageBox.alert(body.message + '。请先完成或取消相关巡检单后再删除。', '无法删除', { type: 'warning' })
-    }
+  } catch {
+    // 错误提示由请求拦截器统一显示（42201 等业务码走集中映射）
   }
 }
 

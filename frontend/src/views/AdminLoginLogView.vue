@@ -7,6 +7,7 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
 import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import { formatDateTime } from '@/utils/format'
+import { friendlyError } from '@/utils/error'
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -77,8 +78,8 @@ async function exportLogs() {
       endDate: filter.endDate || undefined
     })
     ElMessage.success('登录日志已导出')
-  } catch {
-    ElMessage.error('导出失败，请确认已登录且具备导出权限')
+  } catch (e) {
+    ElMessage.error(friendlyError(e, { audience: 'admin' }))
   } finally {
     exporting.value = false
   }

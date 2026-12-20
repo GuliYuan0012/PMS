@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import {
   listKeyRecords, overdueKeyRecords, registerKey, updateKey, deleteKey, borrowKey, returnKey
 } from '@/api/key'
@@ -92,7 +93,7 @@ function openEdit(row) {
 
 async function save() {
   if (!form.houseId || !form.quantity || Number(form.quantity) < 1) {
-    ElMessage.warning('请选择房屋并填写正确的数量')
+    ElMessage.warning('请选择房屋，并把数量填写为大于 0 的整数')
     return
   }
   saving.value = true
@@ -128,11 +129,11 @@ function openBorrow(row) {
 
 async function doBorrow() {
   if (!borrowForm.borrower.trim()) {
-    ElMessage.warning('请填写借出人')
+    ElMessage.warning('请填写借出人姓名')
     return
   }
   if (!borrowForm.quantity || borrowForm.quantity < 1) {
-    ElMessage.warning('借出数量必须大于 0')
+    ElMessage.warning('借出数量要大于 0')
     return
   }
   borrowing.value = true
@@ -169,7 +170,7 @@ async function doReturn(row) {
 
 async function remove(row) {
   try {
-    await ElMessageBox.confirm(`确认删除钥匙记录 #${row.id}？（借出中不可删除）`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(DANGER_CONFIRM.deleteKey(row.id), '删除确认', { type: 'warning' })
   } catch {
     return
   }
@@ -177,11 +178,8 @@ async function remove(row) {
     await deleteKey(row.id)
     ElMessage.success('已删除')
     await Promise.all([load(), loadOverdue()])
-  } catch (e) {
-    const body = e?.response?.data
-    if (body?.code === 42201) {
-      ElMessageBox.alert(body.message, '无法删除', { type: 'warning' })
-    }
+  } catch {
+    // 错误提示由请求拦截器统一显示（42201 等业务码走集中映射）
   }
 }
 

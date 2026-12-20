@@ -6,6 +6,7 @@ import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import { formatDateTime, formatMoney } from '@/utils/format'
 
 const TYPE = { NORMAL: '普票', SPECIAL: '专票' }
@@ -94,7 +95,7 @@ async function issue(row) {
 async function cancel(row) {
   let remark
   try {
-    const res = await ElMessageBox.prompt(`确认作废发票 #${row.id}（${row.title}）？作废后该缴费可重新申请开票`, '作废发票', {
+    const res = await ElMessageBox.prompt(DANGER_CONFIRM.cancelInvoice(row.id, row.title), '作废发票', {
       inputPlaceholder: '作废原因（可选）',
       type: 'warning'
     })
