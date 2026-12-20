@@ -3,7 +3,6 @@ package com.pms.service;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.common.ExcelExportUtil;
-import com.pms.security.DataScopeService;
 import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -11,7 +10,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,58 +31,11 @@ public class FinanceReportService {
     private static final Map<String, String> CHANNEL_NAMES = Map.of(
             "CASH", "现金", "WECHAT", "微信", "ALIPAY", "支付宝", "BANK", "转账");
 
-    private final JdbcTemplate jdbc;
-    private final DataScopeService dataScopeService;
+    private final AggregationQueryService aggregation;
 
-    public FinanceReportService(JdbcTemplate jdbc, DataScopeService dataScopeService) {
-        this.jdbc = jdbc;
-        this.dataScopeService = dataScopeService;
+    public FinanceReportService(AggregationQueryService aggregation) {
+        this.aggregation = aggregation;
     }
-
-    /** 应收（按账期 × 小区 × 收费项目），索引提示走账期复合索引。 */
-    private static final String RECEIVABLE_SQL =
-            "select b.`period` as m, h.project_id as pid, pj.name as pname, b.fee_item_id as fid, "
-                    + "f.name as fname, sum(b.amount_fen) as amt "
-                    + "from bill b USE INDEX (idx_bill_period_project) "
-                    + "join house h on h.id = b.house_id "
-                    + "left join project pj on pj.id = h.project_id "
-                    + "left join fee_item f on f.id = b.fee_item_id "
-                    + "where b.`period` between ? and ? and (? is null or h.project_id = ?) and b.status <> 'VOID' "
-                    + "group by b.`period`, h.project_id, pj.name, b.fee_item_id, f.name";
-
-    /** 实收（按缴费所属账期 × 小区 × 收费项目）。 */
-    private static final String RECEIVED_SQL =
-            "select b.`period` as m, h.project_id as pid, pj.name as pname, b.fee_item_id as fid, "
-                    + "f.name as fname, sum(p.amount_fen) as amt "
-                    + "from payment p USE INDEX (idx_payment_bill) "
-                    + "join bill b on b.id = p.bill_id join house h on h.id = b.house_id "
-                    + "left join project pj on pj.id = h.project_id "
-                    + "left join fee_item f on f.id = b.fee_item_id "
-                    + "where p.status in ('SUCCESS','COMPLETED') and b.`period` between ? and ? "
-                    + "and (? is null or h.project_id = ?) "
-                    + "group by b.`period`, h.project_id, pj.name, b.fee_item_id, f.name";
-
-    /** 缴费方式分布（在账期范围内的成功支付，按 channel 分组）。 */
-    private static final String CHANNEL_SQL =
-            "select p.channel as channel, count(*) as cnt, sum(p.amount_fen) as amt "
-                    + "from payment p USE INDEX (idx_payment_bill) "
-                    + "join bill b on b.id = p.bill_id join house h on h.id = b.house_id "
-                    + "where p.status in ('SUCCESS','COMPLETED') and b.`period` between ? and ? "
-                    + "and (? is null or h.project_id = ?) "
-                    + "group by p.channel";
-
-    /** 退款汇总（按退款发生月份 × 渠道 × 场景）。 */
-    private static final String REFUND_SQL =
-            "select date_format(p.created_at, '%Y-%m') as m, p.channel as channel, "
-                    + "case when p.remark like '%装修押金%' then '装修押金' "
-                    + "     when p.remark like '%余额退款%' or p.remark like '%余额退还%' then '余额退款' "
-                    + "     when p.remark like '%押金%' then '押金' else '其他' end as scene, "
-                    + "count(*) as cnt, sum(p.amount_fen) as amt "
-                    + "from payment p USE INDEX (idx_payment_status_created) "
-                    + "left join bill b on b.id = p.bill_id left join house h on h.id = b.house_id "
-                    + "where p.status = 'REFUNDED' and date_format(p.created_at, '%Y-%m') between ? and ? "
-                    + "and (? is null or h.project_id = ?) "
-                    + "group by m, p.channel, scene";
 
     @Transactional(readOnly = true)
     public Map<String, Object> overview(Long projectId, String startMonth, String endMonth) {
@@ -93,16 +44,17 @@ public class FinanceReportService {
         if (start.isAfter(end)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "开始月份不能晚于结束月份");
         }
-        String sm = start.toString();
-        String em = end.toString();
-        Long pid = dataScopeService.resolveProjectFilter(projectId);
+        AggregationQueryService.MonthScope scope = aggregation.monthScope(projectId, start, end);
+        String sm = scope.startMonth();
+        String em = scope.endMonth();
+        Long pid = scope.projectId();
 
         Map<String, Agg> details = new LinkedHashMap<>();
-        for (Map<String, Object> r : jdbc.queryForList(RECEIVABLE_SQL, sm, em, pid, pid)) {
+        for (Map<String, Object> r : aggregation.receivableRows(scope)) {
             Agg a = details.computeIfAbsent(key(r), k -> new Agg(r));
             a.receivable = ((Number) r.get("amt")).longValue();
         }
-        for (Map<String, Object> r : jdbc.queryForList(RECEIVED_SQL, sm, em, pid, pid)) {
+        for (Map<String, Object> r : aggregation.receivedRows(scope)) {
             Agg a = details.computeIfAbsent(key(r), k -> new Agg(r));
             a.received = ((Number) r.get("amt")).longValue();
         }
@@ -208,7 +160,7 @@ public class FinanceReportService {
         for (String c : CHANNELS) {
             channels.put(c, new long[2]);
         }
-        for (Map<String, Object> r : jdbc.queryForList(CHANNEL_SQL, sm, em, pid, pid)) {
+        for (Map<String, Object> r : aggregation.channelRows(scope)) {
             String c = String.valueOf(r.get("channel"));
             long[] v = channels.computeIfAbsent(c, k -> new long[2]);
             v[0] += ((Number) r.get("cnt")).longValue();
@@ -233,7 +185,7 @@ public class FinanceReportService {
             refundChannel.put(c, new long[2]);
         }
         Map<String, long[]> refundScene = new LinkedHashMap<>();
-        for (Map<String, Object> r : jdbc.queryForList(REFUND_SQL, sm, em, pid, pid)) {
+        for (Map<String, Object> r : aggregation.refundRows(scope)) {
             String m = String.valueOf(r.get("m"));
             String c = String.valueOf(r.get("channel"));
             String scene = String.valueOf(r.get("scene"));

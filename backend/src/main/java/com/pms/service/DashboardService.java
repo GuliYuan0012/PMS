@@ -1,7 +1,6 @@
 package com.pms.service;
 
 import com.pms.common.BizException;
-import com.pms.security.DataScopeService;
 import com.pms.common.ErrorCode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -10,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,12 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DashboardService {
 
-    private final JdbcTemplate jdbc;
-    private final DataScopeService dataScopeService;
+    private final AggregationQueryService aggregation;
 
-    public DashboardService(JdbcTemplate jdbc, DataScopeService dataScopeService) {
-        this.jdbc = jdbc;
-        this.dataScopeService = dataScopeService;
+    public DashboardService(AggregationQueryService aggregation) {
+        this.aggregation = aggregation;
     }
 
     /**
@@ -39,31 +35,22 @@ public class DashboardService {
         if (start.isAfter(end)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "开始日期不能晚于结束日期");
         }
-        // 物业员工只能看本小区：把请求参数收敛到自己的小区
-        projectId = dataScopeService.resolveProjectFilter(projectId);
-        if (projectId != null) {
-            Integer exists = jdbc.queryForObject(
-                    "select count(*) from project where id = ? and deleted = 0", Integer.class, projectId);
-            if (exists == null || exists == 0) {
-                throw new BizException(ErrorCode.NOT_FOUND, "小区不存在");
-            }
-        }
-        String startMonth = start.toString().substring(0, 7);
-        String endMonth = end.toString().substring(0, 7);
-        LocalDateTime startTime = start.atStartOfDay();
-        LocalDateTime endTime = end.plusDays(1).atStartOfDay();
+        // 权限过滤统一在公共聚合层解析（员工强制本小区，超管按配置）
+        AggregationQueryService.DateScope scope = aggregation.dateScope(projectId, start, end);
+        aggregation.validateProject(scope.projectId());
+        AggregationQueryService.MonthScope monthScope = aggregation.toMonthScope(scope);
 
         Map<String, Object> result = new LinkedHashMap<>();
         Map<String, Object> range = new LinkedHashMap<>();
-        range.put("start", start.toString());
-        range.put("end", end.toString());
-        range.put("projectId", projectId);
+        range.put("start", scope.start().toString());
+        range.put("end", scope.end().toString());
+        range.put("projectId", scope.projectId());
         result.put("range", range);
 
-        Map<String, Object> collection = collection(projectId, startMonth, endMonth);
-        Map<String, Object> orders = orders(projectId, startTime, endTime);
-        Map<String, Object> rating = rating(projectId, startTime, endTime);
-        Map<String, Object> arrears = arrears(projectId, startMonth, endMonth);
+        Map<String, Object> collection = collection(monthScope);
+        Map<String, Object> orders = orders(scope);
+        Map<String, Object> rating = rating(scope);
+        Map<String, Object> arrears = arrears(monthScope);
 
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("collectionRate", lastRate(collection));
@@ -83,19 +70,9 @@ public class DashboardService {
 
     // ---------------- 1. 收费率（按月） ----------------
 
-    private Map<String, Object> collection(Long projectId, String startMonth, String endMonth) {
-        String receivableSql = "select b.`period` as m, sum(b.amount_fen) as v "
-                + "from bill b join house h on h.id = b.house_id "
-                + "where b.`period` between ? and ? and (? is null or h.project_id = ?) "
-                + "group by b.`period` order by b.`period`";
-        String paidSql = "select b.`period` as m, sum(p.amount_fen) as v "
-                + "from payment p join bill b on b.id = p.bill_id join house h on h.id = b.house_id "
-                + "where p.status in ('SUCCESS','COMPLETED') "
-                + "  and b.`period` between ? and ? and (? is null or h.project_id = ?) "
-                + "group by b.`period` order by b.`period`";
-
-        Map<String, Long> receivable = mapLong(jdbc.queryForList(receivableSql, startMonth, endMonth, projectId, projectId));
-        Map<String, Long> paid = mapLong(jdbc.queryForList(paidSql, startMonth, endMonth, projectId, projectId));
+    private Map<String, Object> collection(AggregationQueryService.MonthScope scope) {
+        Map<String, Long> receivable = aggregation.dashboardReceivableByMonth(scope);
+        Map<String, Long> paid = aggregation.dashboardPaidByMonth(scope);
 
         List<String> months = new ArrayList<>();
         List<Long> receivableList = new ArrayList<>();
@@ -125,21 +102,14 @@ public class DashboardService {
 
     // ---------------- 2. 欠费 ----------------
 
-    private Map<String, Object> arrears(Long projectId, String startMonth, String endMonth) {
-        String where = " where b.status in ('PENDING','OVERDUE') and b.`period` between ? and ? "
-                + "and (? is null or h.project_id = ?)";
-        Object[] args = {startMonth, endMonth, projectId, projectId};
-
-        Map<String, Object> totalRow = jdbc.queryForMap(
-                "select coalesce(sum(b.amount_fen - b.paid_fen), 0) as fen, count(distinct b.house_id) as houses "
-                        + "from bill b join house h on h.id = b.house_id" + where, args);
+    private Map<String, Object> arrears(AggregationQueryService.MonthScope scope) {
+        Map<String, Object> summary = aggregation.arrearsSummary(scope);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("totalFen", ((Number) totalRow.get("fen")).longValue());
-        out.put("houses", ((Number) totalRow.get("houses")).intValue());
+        out.put("totalFen", summary.get("totalFen"));
+        out.put("houses", summary.get("houses"));
 
-        List<Map<String, Object>> byStatus = jdbc.queryForList(
-                "select b.status as name, coalesce(sum(b.amount_fen - b.paid_fen), 0) as value "
-                        + "from bill b join house h on h.id = b.house_id" + where + " group by b.status", args);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> byStatus = (List<Map<String, Object>>) summary.get("byStatus");
         List<Map<String, Object>> statusOut = new ArrayList<>();
         for (Map<String, Object> r : byStatus) {
             Map<String, Object> item = new LinkedHashMap<>();
@@ -148,28 +118,14 @@ public class DashboardService {
             statusOut.add(item);
         }
         out.put("byStatus", statusOut);
-
-        List<Map<String, Object>> byProject = jdbc.queryForList(
-                "select coalesce(p.name, '未分配小区') as name, coalesce(sum(b.amount_fen - b.paid_fen), 0) as value "
-                        + "from bill b join house h on h.id = b.house_id left join project p on p.id = h.project_id"
-                        + where + " group by h.project_id, p.name order by value desc", args);
-        out.put("byProject", byProject);
+        out.put("byProject", summary.get("byProject"));
         return out;
     }
 
     // ---------------- 3. 工单 ----------------
 
-    private Map<String, Object> orders(Long projectId, LocalDateTime startTime, LocalDateTime endTime) {
-        String sql = "select date_format(o.created_at, '%Y-%m') as m, count(*) as total, "
-                + "sum(case when o.status in ('COMPLETED','CLOSED') then 1 else 0 end) as completed, "
-                + "avg(case when o.status in ('COMPLETED','CLOSED') then "
-                + "  timestampdiff(minute, o.created_at, coalesce(o.completed_at, "
-                + "    (select max(l.created_at) from repair_order_log l "
-                + "      where l.order_id = o.id and l.to_status in ('COMPLETED','CLOSED')))) end) / 60 as avg_hours "
-                + "from repair_order o join house h on h.id = o.house_id "
-                + "where o.created_at >= ? and o.created_at < ? and (? is null or h.project_id = ?) "
-                + "group by date_format(o.created_at, '%Y-%m') order by m";
-        List<Map<String, Object>> rows = jdbc.queryForList(sql, startTime, endTime, projectId, projectId);
+    private Map<String, Object> orders(AggregationQueryService.DateScope scope) {
+        List<Map<String, Object>> rows = aggregation.orderMonthlyRows(scope);
 
         List<String> months = new ArrayList<>();
         List<Long> totalList = new ArrayList<>();
@@ -211,16 +167,9 @@ public class DashboardService {
 
     // ---------------- 4. 评价 ----------------
 
-    private Map<String, Object> rating(Long projectId, LocalDateTime startTime, LocalDateTime endTime) {
-        String base = "from repair_review r join repair_order o on o.id = r.order_id join house h on h.id = o.house_id "
-                + "where r.created_at >= ? and r.created_at < ? and (? is null or h.project_id = ?)";
-        Object[] args = {startTime, endTime, projectId, projectId};
-
-        Map<String, Object> totalRow = jdbc.queryForMap(
-                "select coalesce(avg(r.rating), 0) as avg_rating, count(*) as cnt " + base, args);
-
-        List<Map<String, Object>> distRows = jdbc.queryForList(
-                "select r.rating as rating, count(*) as cnt " + base + " group by r.rating", args);
+    private Map<String, Object> rating(AggregationQueryService.DateScope scope) {
+        Map<String, Object> totalRow = aggregation.ratingTotals(scope);
+        List<Map<String, Object>> distRows = aggregation.ratingDistributionRows(scope);
         Map<Integer, Long> dist = new LinkedHashMap<>();
         for (int i = 5; i >= 1; i--) {
             dist.put(i, 0L);
@@ -236,9 +185,7 @@ public class DashboardService {
             distribution.add(item);
         }
 
-        List<Map<String, Object>> monthly = jdbc.queryForList(
-                "select date_format(r.created_at, '%Y-%m') as m, avg(r.rating) as v " + base
-                        + " group by date_format(r.created_at, '%Y-%m') order by m", args);
+        List<Map<String, Object>> monthly = aggregation.ratingMonthlyRows(scope);
         List<String> months = new ArrayList<>();
         List<Double> averages = new ArrayList<>();
         for (Map<String, Object> r : monthly) {
@@ -268,17 +215,6 @@ public class DashboardService {
         }
     }
 
-    private Map<String, Long> mapLong(List<Map<String, Object>> rows) {
-        Map<String, Long> map = new LinkedHashMap<>();
-        for (Map<String, Object> r : rows) {
-            Object m = r.get("m");
-            Object v = r.get("v");
-            if (m != null) {
-                map.put(String.valueOf(m), v == null ? 0L : ((Number) v).longValue());
-            }
-        }
-        return map;
-    }
 
     private List<String> mergeMonths(java.util.Set<String> a, java.util.Set<String> b) {
         java.util.TreeSet<String> all = new java.util.TreeSet<>(a);
