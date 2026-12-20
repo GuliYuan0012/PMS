@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,10 +24,22 @@ public class NotificationService {
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
     private final JdbcTemplate jdbc;
     private final SmsDispatchService smsDispatchService;
+    private final ConfigService configService;
 
-    public NotificationService(JdbcTemplate jdbc, SmsDispatchService smsDispatchService) {
+    @Autowired
+    public NotificationService(JdbcTemplate jdbc, SmsDispatchService smsDispatchService, ConfigService configService) {
         this.jdbc = jdbc;
         this.smsDispatchService = smsDispatchService;
+        this.configService = configService;
+    }
+
+    /** 兼容旧构造（单元测试/无配置兜底）：截断长度使用默认 100/500。 */
+    public NotificationService(JdbcTemplate jdbc, SmsDispatchService smsDispatchService) {
+        this(jdbc, smsDispatchService, null);
+    }
+
+    private int limit(String key, int defaultValue) {
+        return configService == null ? defaultValue : Math.max(1, configService.getInt(key, defaultValue));
     }
 
     /**
@@ -67,13 +80,15 @@ public class NotificationService {
         }
         try {
             NotificationType t = type == null ? NotificationType.SYSTEM : type;
+            int maxTitle = limit("notification.title-max-length", 100);
+            int maxContent = limit("notification.content-max-length", 500);
             String ti = title == null ? "通知" : title.trim();
-            if (ti.length() > 100) {
-                ti = ti.substring(0, 100);
+            if (ti.length() > maxTitle) {
+                ti = ti.substring(0, maxTitle);
             }
             String ct = content == null ? "" : content.trim();
-            if (ct.length() > 500) {
-                ct = ct.substring(0, 500);
+            if (ct.length() > maxContent) {
+                ct = ct.substring(0, maxContent);
             }
             jdbc.update("insert into notification (user_id, type, title, content, biz_id, is_read) "
                     + "values (?, ?, ?, ?, ?, 0)", userId, t.code(), ti, ct, bizId);

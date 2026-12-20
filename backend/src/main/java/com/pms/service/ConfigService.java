@@ -130,8 +130,8 @@ public class ConfigService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listForAdmin() {
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "select id, config_key, config_value, encrypted, description, updated_by, updated_at "
-                        + "from sys_config order by id");
+                "select id, config_key, config_value, encrypted, description, updated_by, updated_at, config_group "
+                        + "from sys_config order by config_group, id");
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> row : rows) {
             out.add(toAdminItem(row));
@@ -141,7 +141,9 @@ public class ConfigService {
 
     @Audit(module = "config", action = "CONFIG_CREATE", target = "sys_config", idParam = 0)
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> create(String key, String configValue, String description, Boolean encrypted, Long actorId) {
+    public Map<String, Object> create(String key, String configValue, String description, Boolean encrypted,
+                                      String configGroup, Long actorId) {
+        String group = normalizeGroup(configGroup, "通用");
         String k = (key == null) ? "" : key.trim();
         if (!k.matches("[a-zA-Z][a-zA-Z0-9._-]{1,99}")) {
             throw new BizException(ErrorCode.PARAM_INVALID, "配置键只能由字母/数字/._- 组成，且以字母开头（2~100 位）");
@@ -156,17 +158,18 @@ public class ConfigService {
         }
         boolean enc = Boolean.TRUE.equals(encrypted);
         String stored = enc ? crypto.encrypt(configValue) : configValue;
-        jdbc.update("insert into sys_config (config_key, config_value, description, encrypted, updated_by) "
-                + "values (?, ?, ?, ?, ?)", k, stored, blankToNull(description), enc ? 1 : 0, actorId);
+        jdbc.update("insert into sys_config (config_key, config_value, description, encrypted, updated_by, config_group) "
+                + "values (?, ?, ?, ?, ?, ?)", k, stored, blankToNull(description), enc ? 1 : 0, actorId, group);
         cache.put(k, configValue);
         return adminItem(k);
     }
 
     @Audit(module = "config", action = "CONFIG_UPDATE", target = "sys_config", idParam = 0)
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> update(String key, String configValue, String description, Boolean encrypted, Long actorId) {
+    public Map<String, Object> update(String key, String configValue, String description, Boolean encrypted,
+                                      String configGroup, Long actorId) {
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "select config_key, config_value, encrypted, description from sys_config where config_key = ?", key);
+                "select config_key, config_value, encrypted, description, config_group from sys_config where config_key = ?", key);
         if (rows.isEmpty()) {
             throw new BizException(ErrorCode.NOT_FOUND, "配置项不存在：" + key);
         }
@@ -181,16 +184,38 @@ public class ConfigService {
         String newStored = newEnc ? crypto.encrypt(newPlain) : newPlain;
         String newDesc = description != null && !description.isBlank() ? description.trim()
                 : (old.get("description") == null ? null : String.valueOf(old.get("description")));
+        String oldGroup = old.get("config_group") == null ? "通用" : String.valueOf(old.get("config_group"));
+        String newGroup = normalizeGroup(configGroup, oldGroup);
         jdbc.update("update sys_config set config_value = ?, description = ?, encrypted = ?, updated_by = ?, "
-                + "updated_at = now() where config_key = ?", newStored, newDesc, newEnc ? 1 : 0, actorId, key);
+                + "config_group = ?, updated_at = now() where config_key = ?",
+                newStored, newDesc, newEnc ? 1 : 0, actorId, newGroup, key);
         // 修改即时生效：直接刷新缓存
         cache.put(key, newPlain);
         return adminItem(key);
     }
 
+
+    private String normalizeGroup(String group, String fallback) {
+        String g = group == null || group.isBlank() ? fallback : group.trim();
+        if (g.length() > 50) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "配置分组不能超过 50 个字符");
+        }
+        return g;
+    }
+
+    /** 兼容旧签名：分组使用默认值（创建=通用 / 更新=保持原分组）。 */
+    public Map<String, Object> create(String key, String configValue, String description, Boolean encrypted, Long actorId) {
+        return create(key, configValue, description, encrypted, null, actorId);
+    }
+
+    /** 兼容旧签名：分组保持原值。 */
+    public Map<String, Object> update(String key, String configValue, String description, Boolean encrypted, Long actorId) {
+        return update(key, configValue, description, encrypted, null, actorId);
+    }
+
     private Map<String, Object> adminItem(String key) {
         Map<String, Object> row = jdbc.queryForMap(
-                "select id, config_key, config_value, encrypted, description, updated_by, updated_at "
+                "select id, config_key, config_value, encrypted, description, updated_by, updated_at, config_group "
                         + "from sys_config where config_key = ?", key);
         return toAdminItem(row);
     }
@@ -211,6 +236,7 @@ public class ConfigService {
         item.put("description", row.get("description"));
         item.put("updatedBy", row.get("updated_by"));
         item.put("updatedAt", row.get("updated_at"));
+        item.put("configGroup", row.get("config_group") == null ? "通用" : row.get("config_group"));
         return item;
     }
 

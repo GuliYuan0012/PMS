@@ -36,12 +36,14 @@ public class ConfigController {
     public record CreateRequest(@NotBlank @Pattern(regexp = "[a-zA-Z][a-zA-Z0-9._-]{1,99}") String configKey,
                                 @NotBlank @Size(max = 1000) String configValue,
                                 @Size(max = 200) String description,
-                                Boolean encrypted) {
+                                Boolean encrypted,
+                                @Size(max = 50) String configGroup) {
     }
 
     public record UpdateRequest(@Size(max = 1000) String configValue,
                                 @Size(max = 200) String description,
-                                Boolean encrypted) {
+                                Boolean encrypted,
+                                @Size(max = 50) String configGroup) {
     }
 
     @GetMapping
@@ -54,7 +56,7 @@ public class ConfigController {
     @PreAuthorize("hasAuthority('config:manage')")
     public ApiResponse<Map<String, Object>> create(@Valid @RequestBody CreateRequest request) {
         return ApiResponse.ok(configService.create(request.configKey(), request.configValue(), request.description(),
-                request.encrypted(), ownershipChecker.currentUserId()));
+                request.encrypted(), request.configGroup(), ownershipChecker.currentUserId()));
     }
 
     @PutMapping("/{key}")
@@ -62,6 +64,6 @@ public class ConfigController {
     public ApiResponse<Map<String, Object>> update(@PathVariable String key,
                                                    @Valid @RequestBody UpdateRequest request) {
         return ApiResponse.ok(configService.update(key, request.configValue(), request.description(),
-                request.encrypted(), ownershipChecker.currentUserId()));
+                request.encrypted(), request.configGroup(), ownershipChecker.currentUserId()));
     }
 }

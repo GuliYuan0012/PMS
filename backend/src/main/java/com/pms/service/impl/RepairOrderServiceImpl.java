@@ -18,6 +18,7 @@ import com.pms.repository.ResidentRepository;
 import com.pms.repository.SysUserRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.AuditLogService;
+import com.pms.service.ConfigService;
 import com.pms.service.FlowEngine;
 import com.pms.security.DataScopeService;
 import com.pms.service.NotificationService;
@@ -62,6 +63,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     private final OwnershipChecker ownershipChecker;
     private final JdbcTemplate jdbc;
     private final FlowEngine flowEngine;
+    private final ConfigService configService;
     private final DataScopeService dataScopeService;
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
@@ -76,7 +78,8 @@ public class RepairOrderServiceImpl implements RepairOrderService {
                                   JdbcTemplate jdbc,
                                   DataScopeService dataScopeService,
                                   AuditLogService auditLogService,
-                                  NotificationService notificationService, FlowEngine flowEngine) {
+                                  NotificationService notificationService, FlowEngine flowEngine,
+                                  ConfigService configService) {
         this.orderRepository = orderRepository;
         this.logRepository = logRepository;
         this.residentRepository = residentRepository;
@@ -86,6 +89,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         this.ownershipChecker = ownershipChecker;
         this.jdbc = jdbc;
         this.flowEngine = flowEngine;
+        this.configService = configService;
         this.dataScopeService = dataScopeService;
         this.auditLogService = auditLogService;
         this.notificationService = notificationService;
@@ -176,8 +180,9 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         List<RepairOrder> all = orderRepository.searchAllByCreator(
                 ownershipChecker.currentUserId(), statusMachine.activeStatuses(),
                 blankToNull(category), blankToNull(keyword));
-        if (all.size() > MAX_SCAN) {
-            all = all.subList(0, MAX_SCAN);
+        int maxScan = Math.max(1, configService.getInt("order.list-max-scan", MAX_SCAN));
+        if (all.size() > maxScan) {
+            all = all.subList(0, maxScan);
         }
 
         Map<Long, String> levels = sellerLevels(all);

@@ -71,7 +71,8 @@ public class VisitorService {
         }
         // 同访客（手机号）+ 同房屋 + 同一时间段（同一小时）不允许重复预约
         LocalDateTime slotStart = visitAt.withMinute(0).withSecond(0).withNano(0);
-        LocalDateTime slotEnd = slotStart.plusHours(1);
+        int slotMinutes = Math.max(1, configService.getInt("visitor.slot-minutes", 60));
+        LocalDateTime slotEnd = slotStart.plusMinutes(slotMinutes);
         Integer dup = jdbc.queryForObject(
                 "select count(*) from visitor where house_id = ? and visitor_phone = ? "
                         + "and visit_at >= ? and visit_at < ? and status in ('REGISTERED','APPROVED','ENTERED')",
@@ -108,7 +109,8 @@ public class VisitorService {
         }
         Long houseId = ((Number) row.get("house_id")).longValue();
         LocalDateTime slotStart = visitAt.withMinute(0).withSecond(0).withNano(0);
-        LocalDateTime slotEnd = slotStart.plusHours(1);
+        int slotMinutes = Math.max(1, configService.getInt("visitor.slot-minutes", 60));
+        LocalDateTime slotEnd = slotStart.plusMinutes(slotMinutes);
         Integer dup = jdbc.queryForObject(
                 "select count(*) from visitor where house_id = ? and visitor_phone = ? and id <> ? "
                         + "and visit_at >= ? and visit_at < ? and status in ('REGISTERED','APPROVED','ENTERED')",

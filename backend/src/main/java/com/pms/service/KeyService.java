@@ -28,13 +28,15 @@ public class KeyService {
     private final DataScopeService dataScopeService;
     private final OwnershipChecker ownershipChecker;
     private final AuditLogService auditLogService;
+    private final ConfigService configService;
 
     public KeyService(JdbcTemplate jdbc, DataScopeService dataScopeService, OwnershipChecker ownershipChecker,
-                      AuditLogService auditLogService) {
+                      AuditLogService auditLogService, ConfigService configService) {
         this.jdbc = jdbc;
         this.dataScopeService = dataScopeService;
         this.ownershipChecker = ownershipChecker;
         this.auditLogService = auditLogService;
+        this.configService = configService;
     }
 
     private static final String BASE_SELECT =
@@ -160,7 +162,8 @@ public class KeyService {
             throw new BizException(ErrorCode.BUSINESS_RULE, "借出数量超过当前可用数量（可用 " + available + "）");
         }
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime due = dueAt == null ? now.plusDays(DEFAULT_DUE_DAYS) : dueAt;
+        int dueDays = Math.max(1, configService.getInt("key.borrow-default-days", DEFAULT_DUE_DAYS));
+        LocalDateTime due = dueAt == null ? now.plusDays(dueDays) : dueAt;
         if (due.isBefore(now)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "应归还时间不能早于当前时间");
         }
