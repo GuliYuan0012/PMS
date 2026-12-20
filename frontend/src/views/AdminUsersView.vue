@@ -1,8 +1,11 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import request from '@/api/request'
-import { USER_STATUS, label } from '@/utils/labels'
+import ListPage from '@/components/ListPage.vue'
+import ListActions from '@/components/ListActions.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const list = ref([])
@@ -12,7 +15,18 @@ const pageSize = ref(10)
 const query = reactive({ keyword: '', userType: '', status: '' })
 
 const typeText = { RESIDENT: '住户', STAFF: '物业员工', ADMIN: '系统管理员' }
-const statusType = { ACTIVE: 'success', DISABLED: 'danger', LOCKED: 'warning' }
+
+const columns = [
+  { prop: 'id', label: '#', width: 70, priority: 'low' },
+  { prop: 'phone', label: '手机号', width: 140, priority: 'high' },
+  { prop: 'realName', label: '姓名', width: 120, priority: 'high' },
+  { prop: 'userType', label: '角色', width: 120, priority: 'high', slot: 'role' },
+  { prop: 'status', label: '状态', width: 100, priority: 'high', slot: 'status' },
+  { prop: 'createdAt', label: '注册时间', width: 180, priority: 'medium', formatter: (row) => formatDateTime(row.createdAt) }
+]
+
+const activeFilterCount = computed(() =>
+  (query.keyword.trim() ? 1 : 0) + (query.userType ? 1 : 0) + (query.status ? 1 : 0))
 
 async function load() {
   loading.value = true
@@ -33,80 +47,99 @@ async function load() {
   }
 }
 
+function search() {
+  page.value = 1
+  load()
+}
+
+function reset() {
+  query.keyword = ''
+  query.userType = ''
+  query.status = ''
+  page.value = 1
+  load()
+}
+
+function onPageChange({ page: nextPage, pageSize: nextSize }) {
+  page.value = nextPage
+  if (nextSize && nextSize !== pageSize.value) {
+    pageSize.value = nextSize
+    page.value = 1
+  }
+  load()
+}
+
 async function toggle(row) {
   const next = row.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
-  try {
-    await ElMessageBox.confirm(
-      `确认将「${row.realName}」${{ DISABLED: '禁用', ACTIVE: '启用' }[next]}？`,
-      '操作确认'
-    )
-  } catch {
-    return
-  }
   await request.patch(`/admin/users/${row.id}/status`, { status: next })
   ElMessage.success('已更新')
   load()
+}
+
+function onUserAction(key, row) {
+  if (key === 'toggle') toggle(row)
+}
+
+function rowActions(row) {
+  if (row.status === 'ACTIVE') {
+    return [{
+      key: 'toggle',
+      label: '禁用账号',
+      tooltip: '禁用账号',
+      icon: 'ban',
+      type: 'danger',
+      confirm: `确认禁用「${row.realName}」的账号？禁用后该账号将无法登录`
+    }]
+  }
+  return [{
+    key: 'toggle',
+    label: '启用账号',
+    tooltip: '启用账号',
+    icon: 'check',
+    type: 'success',
+    confirm: `确认启用「${row.realName}」的账号？`
+  }]
 }
 
 onMounted(load)
 </script>
 
 <template>
-  <div class="page">
-    <div class="page-head">
-      <h2 class="page-title">用户管理</h2>
-      <p class="page-subtitle">查看账号信息并启用/禁用账号</p>
-    </div>
-
-    <div class="toolbar">
-      <el-input v-model="query.keyword" placeholder="手机号 / 姓名" clearable style="width: 200px" @keyup.enter="load" />
-      <el-select v-model="query.userType" placeholder="全部角色" clearable style="width: 140px">
+  <ListPage
+    title="用户管理"
+    subtitle="查看账号信息并启用/禁用账号"
+    :columns="columns"
+    :data="list"
+    :loading="loading"
+    :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
+    :hide-on-single-page="true"
+    empty-text="没有匹配的用户"
+    empty-hint="请调整搜索关键字或角色/状态筛选"
+    :active-filter-count="activeFilterCount"
+    :actions-width="80"
+    @search="search"
+    @reset="reset"
+    @page-change="onPageChange"
+  >
+    <template #filters>
+      <el-input v-model="query.keyword" placeholder="手机号 / 姓名" clearable @keyup.enter="search" />
+      <el-select v-model="query.userType" placeholder="全部角色" clearable>
         <el-option label="住户" value="RESIDENT" />
         <el-option label="物业员工" value="STAFF" />
         <el-option label="系统管理员" value="ADMIN" />
       </el-select>
-      <el-select v-model="query.status" placeholder="全部状态" clearable style="width: 140px">
+      <el-select v-model="query.status" placeholder="全部状态" clearable>
         <el-option label="正常" value="ACTIVE" />
         <el-option label="已禁用" value="DISABLED" />
         <el-option label="已锁定" value="LOCKED" />
       </el-select>
-      <el-button type="primary" @click="page = 1; load()">查询</el-button>
-    </div>
-
-    <el-table v-loading="loading" :data="list" stripe empty-text="没有匹配的用户">
-      <el-table-column prop="id" label="#" width="70" />
-      <el-table-column prop="phone" label="手机号" width="140" />
-      <el-table-column prop="realName" label="姓名" width="140" />
-      <el-table-column label="角色" width="130">
-        <template #default="{ row }">{{ typeText[row.userType] || row.userType }}</template>
-      </el-table-column>
-      <el-table-column label="状态" width="110">
-        <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'">{{ label(USER_STATUS, row.status) }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="createdAt" label="注册时间" width="180" />
-      <el-table-column label="操作" width="120">
-        <template #default="{ row }">
-          <el-button :type="row.status === 'ACTIVE' ? 'danger' : 'success'" link @click="toggle(row)">
-            {{ row.status === 'ACTIVE' ? '禁用' : '启用' }}
-          </el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-
-    <el-pagination
-      v-if="total > pageSize"
-      v-model:current-page="page"
-      :page-size="pageSize"
-      :total="total"
-      layout="prev, pager, next"
-      @current-change="load"
-    />
-  </div>
+    </template>
+    <template #role="{ row }">{{ typeText[row.userType] || row.userType }}</template>
+    <template #status="{ row }">
+      <StatusBadge module="USER" :status="row.status" size="sm" />
+    </template>
+    <template #row-actions="{ row }">
+      <ListActions :row="row" :actions="rowActions(row)" @action="onUserAction" />
+    </template>
+  </ListPage>
 </template>
-
-<style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.toolbar { display: flex; gap: 12px; flex-wrap: wrap; }
-</style>

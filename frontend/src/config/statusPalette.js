@@ -13,7 +13,10 @@ export const STATUS_MODULES = Object.freeze({
   BILL: '账单',
   PAYMENT: '支付流水',
   KEY_RECORD: '钥匙',
-  DEVICE: '设备'
+  DEVICE: '设备',
+  PROJECT: '小区',
+  USER: '用户',
+  LOGIN_RESULT: '登录结果'
 })
 
 export const STATUS_PALETTES = Object.freeze({
@@ -88,6 +91,23 @@ export const STATUS_PALETTES = Object.freeze({
   KEY_RECORD: Object.freeze({
     IN_STOCK: { label: '在库', tone: 'success' },
     LENT: { label: '已借出', tone: 'warning' }
+  }),
+  // 小区
+  PROJECT: Object.freeze({
+    ENABLED: { label: '启用', tone: 'success' },
+    DISABLED: { label: '停用', tone: 'neutral' }
+  }),
+  // 用户
+  USER: Object.freeze({
+    ACTIVE: { label: '正常', tone: 'success' },
+    DISABLED: { label: '已禁用', tone: 'danger' },
+    LOCKED: { label: '已锁定', tone: 'warning' }
+  }),
+  // 登录结果
+  LOGIN_RESULT: Object.freeze({
+    SUCCESS: { label: '成功', tone: 'success' },
+    FAIL: { label: '失败', tone: 'danger' },
+    LOCKED: { label: '锁定', tone: 'warning' }
   }),
   // 设备
   DEVICE: Object.freeze({

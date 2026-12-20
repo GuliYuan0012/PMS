@@ -1,10 +1,11 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listLoginLogs, downloadLoginLogs } from '@/api/loginlog'
-
-const RESULT = { SUCCESS: '成功', FAIL: '失败', LOCKED: '锁定' }
-const resultType = { SUCCESS: 'success', FAIL: 'danger', LOCKED: 'warning' }
+import ListPage from '@/components/ListPage.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
+import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
 const exporting = ref(false)
@@ -13,6 +14,20 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
 const filter = reactive({ result: '', phone: '', startDate: '', endDate: '' })
+
+const columns = [
+  { prop: 'id', label: '日志ID', width: 80, priority: 'low' },
+  { prop: 'user', label: '用户', width: 150, priority: 'high', slot: 'user' },
+  { prop: 'ip', label: 'IP', width: 150, priority: 'high' },
+  { prop: 'user_agent', label: 'User-Agent', minWidth: 220, priority: 'low' },
+  { prop: 'result', label: '结果', width: 90, priority: 'high', slot: 'result' },
+  { prop: 'reason', label: '原因', minWidth: 130, priority: 'medium' },
+  { prop: 'created_at', label: '时间', width: 170, priority: 'high', formatter: (row) => formatDateTime(row.created_at) }
+]
+
+const activeFilterCount = computed(() =>
+  (filter.result ? 1 : 0) + (filter.phone.trim() ? 1 : 0) +
+  (filter.startDate ? 1 : 0) + (filter.endDate ? 1 : 0))
 
 async function load() {
   loading.value = true
@@ -42,6 +57,15 @@ function reset() {
   search()
 }
 
+function onPageChange({ page: nextPage, pageSize: nextSize }) {
+  page.value = nextPage
+  if (nextSize && nextSize !== pageSize.value) {
+    pageSize.value = nextSize
+    page.value = 1
+  }
+  load()
+}
+
 async function exportLogs() {
   exporting.value = true
   try {
@@ -63,59 +87,45 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page">
-    <div class="page-head">
-      <h2 class="page-title">登录日志</h2>
-      <p class="page-subtitle">记录登录成功 / 失败 / 锁定（只记录手机号、IP、UA，不记录密码）；IP 仅信任可信代理的 X-Forwarded-For</p>
-    </div>
-
-    <div class="toolbar">
-      <el-select v-model="filter.result" placeholder="全部结果" clearable style="width: 120px" @change="search">
+  <ListPage
+    title="登录日志"
+    subtitle="记录登录成功 / 失败 / 锁定（只记录手机号、IP、UA，不记录密码）；IP 仅信任可信代理的 X-Forwarded-For"
+    :columns="columns"
+    :data="list"
+    :loading="loading"
+    :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
+    :hide-on-single-page="true"
+    empty-text="暂无登录日志"
+    empty-hint="调整结果/手机号/日期筛选后重试"
+    :active-filter-count="activeFilterCount"
+    show-export
+    export-label="导出 Excel"
+    :exporting="exporting"
+    @search="search"
+    @reset="reset"
+    @page-change="onPageChange"
+    @export="exportLogs"
+  >
+    <template #filters>
+      <el-select v-model="filter.result" placeholder="全部结果" clearable>
         <el-option label="成功" value="SUCCESS" />
         <el-option label="失败" value="FAIL" />
         <el-option label="锁定" value="LOCKED" />
       </el-select>
-      <el-input v-model="filter.phone" placeholder="手机号" clearable style="width: 160px" @keyup.enter="search" />
-      <el-date-picker v-model="filter.startDate" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" style="width: 140px" />
-      <el-date-picker v-model="filter.endDate" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" style="width: 140px" />
-      <el-button type="primary" @click="search">查询</el-button>
-      <el-button @click="reset">重置</el-button>
-      <el-button type="success" :loading="exporting" style="margin-left: auto" @click="exportLogs">导出 Excel</el-button>
-    </div>
-
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无登录日志">
-      <el-table-column prop="id" label="日志ID" width="80" />
-      <el-table-column label="用户" width="150">
-        <template #default="{ row }">
-          {{ row.real_name || '—' }}
-          <div class="sub">{{ row.phone || '' }}</div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="ip" label="IP" width="150" />
-      <el-table-column prop="user_agent" label="User-Agent" min-width="220" show-overflow-tooltip />
-      <el-table-column label="结果" width="90">
-        <template #default="{ row }">
-          <el-tag :type="resultType[row.result] || 'info'" size="small">{{ RESULT[row.result] || row.result }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="reason" label="原因" min-width="130" show-overflow-tooltip />
-      <el-table-column prop="created_at" label="时间" width="170" />
-    </el-table>
-
-    <el-pagination
-      v-if="total > pageSize"
-      v-model:current-page="page"
-      :page-size="pageSize"
-      :total="total"
-      layout="total, prev, pager, next"
-      style="margin-top: 12px"
-      @current-change="load"
-    />
-  </div>
+      <el-input v-model="filter.phone" placeholder="手机号" clearable @keyup.enter="search" />
+      <ResponsiveDatePicker v-model="filter.startDate" type="date" value-format="YYYY-MM-DD" placeholder="开始日期" />
+      <ResponsiveDatePicker v-model="filter.endDate" type="date" value-format="YYYY-MM-DD" placeholder="结束日期" />
+    </template>
+    <template #user="{ row }">
+      {{ row.real_name || '—' }}
+      <div class="sub">{{ row.phone || '' }}</div>
+    </template>
+    <template #result="{ row }">
+      <StatusBadge module="LOGIN_RESULT" :status="row.result" size="sm" />
+    </template>
+  </ListPage>
 </template>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.sub { color: var(--pms-muted); font-size: 12px; }
+.sub { color: var(--pms-muted); font-size: var(--pms-font-size-12); }
 </style>

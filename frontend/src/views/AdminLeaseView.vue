@@ -6,6 +6,10 @@ import {
   listLeaseContracts, expiringLeaseContracts, createLeaseContract, updateLeaseContract,
   terminateLeaseContract, generateLeaseBills, deleteLeaseContract
 } from '@/api/lease'
+import ListPage from '@/components/ListPage.vue'
+import ListActions from '@/components/ListActions.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { formatDate, formatMoney } from '@/utils/format'
 
 const STATUS = { ACTIVE: '生效中', EXPIRED: '已到期', TERMINATED: '已终止' }
 const statusType = { ACTIVE: 'success', EXPIRED: 'warning', TERMINATED: 'info' }
@@ -17,6 +21,62 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const filter = reactive({ status: '', keyword: '' })
+
+const columns = [
+  { prop: 'id', label: '合同ID', width: 80, priority: 'high' },
+  { prop: 'house', label: '房屋', width: 140, priority: 'high', slot: 'house' },
+  { prop: 'lessor_name', label: '出租人', width: 100, priority: 'high' },
+  { prop: 'lessee', label: '承租人', width: 130, priority: 'high', slot: 'lessee' },
+  { prop: 'period', label: '租期', width: 190, priority: 'high', slot: 'period' },
+  { prop: 'rent', label: '租金 / 押金', width: 150, priority: 'high', align: 'right', slot: 'rent' },
+  { prop: 'pay_cycle', label: '周期', width: 70, priority: 'medium', slot: 'cycle' },
+  { prop: 'status', label: '状态', width: 100, priority: 'high', slot: 'status' },
+  { prop: 'attachment_urls', label: '附件', width: 110, priority: 'low', slot: 'attach' }
+]
+
+const activeFilterCount = computed(() =>
+  (filter.status ? 1 : 0) + (filter.keyword.trim() ? 1 : 0))
+
+function search() {
+  page.value = 1
+  load()
+}
+
+function reset() {
+  filter.status = ''
+  filter.keyword = ''
+  page.value = 1
+  load()
+}
+
+function onPageChange({ page: nextPage, pageSize: nextSize }) {
+  page.value = nextPage
+  if (nextSize && nextSize !== pageSize.value) {
+    pageSize.value = nextSize
+    page.value = 1
+  }
+  load()
+}
+
+function rowActions(row) {
+  if (row.status === 'ACTIVE') {
+    return [
+      { key: 'edit', label: '编辑', icon: 'edit', confirm: false },
+      { key: 'bill', label: '生成租金账单', icon: 'receipt', type: 'success', confirm: false },
+      { key: 'terminate', label: '终止合同', icon: 'ban', type: 'warning', confirm: false }
+    ]
+  }
+  return [
+    { key: 'delete', label: '删除合同', icon: 'trash', type: 'danger', confirm: false }
+  ]
+}
+
+function onRowAction(key, row) {
+  if (key === 'edit') openEdit(row)
+  else if (key === 'bill') bill(row)
+  else if (key === 'terminate') terminate(row)
+  else if (key === 'delete') remove(row)
+}
 
 const houses = ref([])
 const residents = ref([])
@@ -237,23 +297,6 @@ onMounted(async () => {
 
 <template>
   <div class="page">
-    <div class="page-head">
-      <h2 class="page-title">租赁合同</h2>
-      <p class="page-subtitle">出租人 / 承租人 / 租期 / 租金押金 / 付款周期；到期前 30 天提醒；终止后释放房屋</p>
-    </div>
-
-    <div class="toolbar">
-      <el-select v-model="filter.status" placeholder="全部状态" clearable style="width: 130px" @change="page = 1; load()">
-        <el-option label="生效中" value="ACTIVE" />
-        <el-option label="已到期" value="EXPIRED" />
-        <el-option label="已终止" value="TERMINATED" />
-      </el-select>
-      <el-input v-model="filter.keyword" placeholder="出租人/承租人/手机号/房号" clearable style="width: 220px" @keyup.enter="page = 1; load()" />
-      <el-button type="primary" @click="page = 1; load()">查询</el-button>
-      <el-button style="margin-left: auto" @click="openExpiring">到期提醒 {{ expiring.length }}</el-button>
-      <el-button type="primary" plain @click="openCreate">新增合同</el-button>
-    </div>
-
     <el-alert
       v-if="expiring.length"
       type="warning" :closable="false" show-icon style="cursor: pointer"
@@ -261,71 +304,65 @@ onMounted(async () => {
       @click="openExpiring"
     />
 
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无租赁合同">
-      <el-table-column prop="id" label="合同ID" width="80" />
-      <el-table-column label="房屋" width="140">
-        <template #default="{ row }">{{ row.building_no }} {{ row.unit_no }} 单元 {{ row.room_no }}</template>
-      </el-table-column>
-      <el-table-column prop="lessor_name" label="出租人" width="100" />
-      <el-table-column label="承租人" width="120">
-        <template #default="{ row }">
-          {{ row.lessee_name || '—' }}
-          <div class="sub">{{ row.lessee_phone || '' }}</div>
+    <ListPage
+      title="租赁合同"
+      subtitle="出租人 / 承租人 / 租期 / 租金押金 / 付款周期；到期前 30 天提醒；终止后释放房屋"
+      :columns="columns"
+      :data="list"
+      :loading="loading"
+      :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
+      :hide-on-single-page="true"
+      empty-text="暂无租赁合同"
+      empty-hint="点击右上角「新增合同」创建第一份合同，或调整状态/关键字筛选"
+      :active-filter-count="activeFilterCount"
+      :actions-width="130"
+      @search="search"
+      @reset="reset"
+      @page-change="onPageChange"
+    >
+      <template #header-actions>
+        <el-button @click="openExpiring">到期提醒 {{ expiring.length }}</el-button>
+        <el-button type="primary" plain @click="openCreate">新增合同</el-button>
+      </template>
+      <template #filters>
+        <el-select v-model="filter.status" placeholder="全部状态" clearable>
+          <el-option label="生效中" value="ACTIVE" />
+          <el-option label="已到期" value="EXPIRED" />
+          <el-option label="已终止" value="TERMINATED" />
+        </el-select>
+        <el-input v-model="filter.keyword" placeholder="出租人/承租人/手机号/房号" clearable @keyup.enter="search" />
+      </template>
+      <template #house="{ row }">{{ row.building_no }} {{ row.unit_no }} 单元 {{ row.room_no }}</template>
+      <template #lessee="{ row }">
+        {{ row.lessee_name || '—' }}
+        <div class="sub">{{ row.lessee_phone || '' }}</div>
+      </template>
+      <template #period="{ row }">{{ formatDate(row.start_date) }} ~ {{ formatDate(row.end_date) }}</template>
+      <template #rent="{ row }">
+        {{ formatMoney(row.rent_fen) }}
+        <div class="sub">押金 {{ formatMoney(row.deposit_fen) }}</div>
+      </template>
+      <template #cycle="{ row }">{{ CYCLE[row.pay_cycle] || row.pay_cycle }}</template>
+      <template #status="{ row }">
+        <StatusBadge module="LEASE_CONTRACT" :status="row.status" size="sm" />
+        <div v-if="row.status === 'ACTIVE' && daysLeft(row.end_date) <= 30" class="sub danger">
+          剩 {{ daysLeft(row.end_date) }} 天
+        </div>
+      </template>
+      <template #attach="{ row }">
+        <template v-if="row.attachment_urls">
+          <el-image
+            v-for="(img, i) in String(row.attachment_urls).split(',')"
+            :key="i" :src="img" :preview-src-list="String(row.attachment_urls).split(',')" :initial-index="i"
+            style="width: 32px; height: 32px; margin-right: 4px; border-radius: 4px" fit="cover"
+          />
         </template>
-      </el-table-column>
-      <el-table-column label="租期" width="200">
-        <template #default="{ row }">
-          {{ String(row.start_date).substring(0, 10) }} ~ {{ String(row.end_date).substring(0, 10) }}
-        </template>
-      </el-table-column>
-      <el-table-column label="租金 / 押金" width="160">
-        <template #default="{ row }">
-          {{ yuan(row.rent_fen) }}
-          <div class="sub">押金 {{ yuan(row.deposit_fen) }}</div>
-        </template>
-      </el-table-column>
-      <el-table-column label="周期" width="70">
-        <template #default="{ row }">{{ CYCLE[row.pay_cycle] || row.pay_cycle }}</template>
-      </el-table-column>
-      <el-table-column label="状态" width="90">
-        <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'" size="small">{{ STATUS[row.status] || row.status }}</el-tag>
-          <div v-if="row.status === 'ACTIVE' && daysLeft(row.end_date) <= 30" class="sub danger">
-            剩 {{ daysLeft(row.end_date) }} 天
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column label="附件" width="130">
-        <template #default="{ row }">
-          <template v-if="row.attachment_urls">
-            <el-image
-              v-for="(img, i) in String(row.attachment_urls).split(',')"
-              :key="i" :src="img" :preview-src-list="String(row.attachment_urls).split(',')" :initial-index="i"
-              style="width: 32px; height: 32px; margin-right: 4px; border-radius: 4px" fit="cover"
-            />
-          </template>
-          <span v-else class="sub">—</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="240" fixed="right">
-        <template #default="{ row }">
-          <el-button v-if="row.status === 'ACTIVE'" type="primary" link @click="openEdit(row)">编辑</el-button>
-          <el-button v-if="row.status === 'ACTIVE'" type="success" link @click="bill(row)">生成账单</el-button>
-          <el-button v-if="row.status === 'ACTIVE'" type="warning" link @click="terminate(row)">终止</el-button>
-          <el-button v-if="row.status !== 'ACTIVE'" type="danger" link @click="remove(row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
-
-    <el-pagination
-      v-if="total > pageSize"
-      v-model:current-page="page"
-      :page-size="pageSize"
-      :total="total"
-      layout="total, prev, pager, next"
-      style="margin-top: 12px"
-      @current-change="load"
-    />
+        <span v-else class="sub">—</span>
+      </template>
+      <template #row-actions="{ row }">
+        <ListActions :row="row" :actions="rowActions(row)" @action="onRowAction" />
+      </template>
+    </ListPage>
 
     <!-- 编辑/新增合同 -->
     <el-dialog v-model="dialog" :title="editingId ? '编辑租赁合同' : '新增租赁合同'" width="560px">

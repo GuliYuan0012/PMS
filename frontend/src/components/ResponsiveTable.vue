@@ -3,10 +3,8 @@ import { computed, nextTick, onMounted, ref, useSlots, watch } from 'vue'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 
 /**
- * 响应式表格：≥768 渲染 Element Plus 表格；<768 自动降级为卡片（字段标签+值，操作按钮在卡片底部）。
- * 列配置：{ prop, label, priority: 'high'|'medium'|'low'（兼容 高/中/低）, slot, formatter, width, minWidth, ... }
- * 手机端卡片只显示 high 优先级列；操作按钮统一通过 #actions 插槽渲染到卡片底部。
- * 不改各页接口：仅负责展示层降级。
+ * 响应式表格：≥768 表格；<768 自动卡片（字段标签+值，操作按钮在卡片底部）。
+ * 列配置 priority（high/medium/low）决定手机端卡片显示列；支持空态引导与行操作插槽。
  */
 const props = defineProps({
   columns: { type: Array, required: true },
@@ -15,12 +13,13 @@ const props = defineProps({
   rowKey: { type: [String, Function], default: 'id' },
   selectable: { type: Boolean, default: false },
   selection: { type: Array, default: () => [] },
-  /** { page, pageSize, total, pageSizes? } */
   pagination: { type: Object, default: null },
   hideOnSinglePage: { type: Boolean, default: false },
   emptyText: { type: String, default: '暂无数据' },
+  emptyHint: { type: String, default: '' },
   actionsWidth: { type: [String, Number], default: 160 },
-  actionsAlign: { type: String, default: 'right' }
+  actionsAlign: { type: String, default: 'right' },
+  actionsColumn: { type: Boolean, default: true }
 })
 const emit = defineEmits(['update:selection', 'selection-change', 'page-change'])
 
@@ -36,6 +35,7 @@ function priorityOf(col) {
   return PRIORITY_ALIAS[p] || p || 'medium'
 }
 const mobileColumns = computed(() => props.columns.filter((c) => priorityOf(c) === 'high'))
+const showActionsColumn = computed(() => props.actionsColumn && Boolean(slots.actions))
 
 function rowKeyOf(row) {
   return typeof props.rowKey === 'function' ? props.rowKey(row) : row?.[props.rowKey]
@@ -54,7 +54,6 @@ function cellText(col, row) {
   return value === null || value === undefined || value === '' ? '-' : value
 }
 
-// ---------- 选择（桌面表格与手机卡片共用一份 selectedRows） ----------
 function emitSelection(rows) {
   selectedRows.value = rows
   emit('update:selection', rows)
@@ -91,7 +90,6 @@ watch(() => props.data, () => nextTick(syncTableSelection))
 watch(isMobile, () => nextTick(syncTableSelection))
 onMounted(() => nextTick(syncTableSelection))
 
-// ---------- 分页（桌面完整；手机简化） ----------
 const totalPages = computed(() => {
   const size = props.pagination?.pageSize || 1
   return Math.max(1, Math.ceil((props.pagination?.total || 0) / size))
@@ -111,7 +109,6 @@ function onSizeChange(size) {
 
 <template>
   <div class="rt">
-    <!-- ≥768：表格 -->
     <template v-if="!isMobile">
       <el-table
         ref="tableRef"
@@ -145,18 +142,30 @@ function onSizeChange(size) {
             <span v-else>{{ cellText(col, scope.row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="$slots.actions" label="操作" :width="actionsWidth" :align="actionsAlign" fixed="right">
+        <el-table-column v-if="showActionsColumn" label="操作" :width="actionsWidth" :align="actionsAlign" fixed="right">
           <template #default="{ row }">
             <slot name="actions" :row="row" />
           </template>
         </el-table-column>
+        <template #empty>
+          <div class="rt-empty">
+            <el-empty :description="emptyText" :image-size="70">
+              <p v-if="emptyHint" class="rt-empty-hint">{{ emptyHint }}</p>
+              <slot name="empty-action" />
+            </el-empty>
+          </div>
+        </template>
       </el-table>
     </template>
 
-    <!-- <768：卡片降级 -->
     <template v-else>
       <div v-loading="loading" class="rt-cards">
-        <el-empty v-if="!loading && !data.length" :description="emptyText" :image-size="80" />
+        <div v-if="!loading && !data.length" class="rt-empty">
+          <el-empty :description="emptyText" :image-size="80">
+            <p v-if="emptyHint" class="rt-empty-hint">{{ emptyHint }}</p>
+            <slot name="empty-action" />
+          </el-empty>
+        </div>
         <div v-for="row in data" :key="rowKeyOf(row)" class="rt-card">
           <div v-if="selectable" class="rt-card-head">
             <el-checkbox
@@ -179,14 +188,13 @@ function onSizeChange(size) {
               <span v-else>{{ cellText(col, row) }}</span>
             </div>
           </div>
-          <div v-if="$slots.actions" class="rt-card-actions">
+          <div v-if="showActionsColumn" class="rt-card-actions">
             <slot name="actions" :row="row" />
           </div>
         </div>
       </div>
     </template>
 
-    <!-- 分页：桌面完整，手机简化 -->
     <div v-if="showPagination" class="rt-pagination">
       <template v-if="!isMobile">
         <el-pagination
@@ -283,6 +291,15 @@ function onSizeChange(size) {
 .rt-no-columns {
   color: var(--pms-color-text-muted);
   font-size: var(--pms-font-size-12);
+}
+.rt-empty {
+  padding: var(--pms-spacing-16) 0;
+}
+.rt-empty-hint {
+  margin: var(--pms-spacing-4) 0 var(--pms-spacing-8);
+  color: var(--pms-color-text-muted);
+  font-size: var(--pms-font-size-12);
+  text-align: center;
 }
 .rt-pagination {
   display: flex;
