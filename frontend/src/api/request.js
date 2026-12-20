@@ -84,6 +84,26 @@ request.interceptors.request.use((config) => {
     return Promise.reject(err)
   }
 
+  // 管理端全局小区切换：功能未显式传 projectId 的管理端 GET 自动补当前小区
+  if (
+    String(config.method || 'get').toLowerCase() === 'get' &&
+    String(config.url || '').startsWith('/admin/') &&
+    !config.skipProjectScope
+  ) {
+    const selectedProject = localStorage.getItem('pms_admin_project_id')
+    if (selectedProject) {
+      config.params = { ...(config.params || {}) }
+      if (
+        config.params.projectId === undefined ||
+        config.params.projectId === null ||
+        config.params.projectId === ''
+      ) {
+        const pid = Number(selectedProject)
+        if (Number.isFinite(pid)) config.params.projectId = pid
+      }
+    }
+  }
+
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/AppIcon.vue'
+import { menuGroupsForRole } from '@/config/adminMenu'
 
 const props = defineProps({
   /** 768~991 图标栏（折叠为图标） */
@@ -17,69 +18,34 @@ const router = useRouter()
 const route = useRoute()
 
 /** 左侧导航按角色渲染：住户 / 物业员工 / 系统管理员（每项带内联 SVG 图标） */
-const menus = computed(() => {
-  // 导航顺序：个人中心固定第一位；其余按「高频个人业务 → 物业服务 → 财务/资产 → 系统管理」排列
-  // 设计规范入口已按产品要求移除（含路由 /design-system）
-  if (auth.role === 'RESIDENT') {
-    return [
-      { index: '/me/profile', label: '个人中心', icon: 'user' },
-      { index: '/home', label: '首页', icon: 'home' },
-      { index: '/my/bills', label: '我的账单', icon: 'receipt' },
-      { index: '/my/repairs', label: '我的报修', icon: 'wrench' },
-      { index: '/orders', label: '工单列表', icon: 'wrench' },
-      { index: '/visitors', label: '访客预约', icon: 'users' },
-      { index: '/invoices', label: '我的发票', icon: 'file' },
-      { index: '/notices', label: '公告通知', icon: 'megaphone' },
-      { index: '/messages', label: '消息中心', icon: 'bell' }
-    ]
+// 住户沿用原有扁平菜单；员工/超管使用 4 组分组菜单（配置见 config/adminMenu.js）
+const residentMenus = computed(() => {
+  if (auth.role !== 'RESIDENT') return []
+  return [
+    { index: '/me/profile', label: '个人中心', icon: 'user' },
+    { index: '/home', label: '首页', icon: 'home' },
+    { index: '/my/bills', label: '我的账单', icon: 'receipt' },
+    { index: '/my/repairs', label: '我的报修', icon: 'wrench' },
+    { index: '/orders', label: '工单列表', icon: 'wrench' },
+    { index: '/visitors', label: '访客预约', icon: 'users' },
+    { index: '/invoices', label: '我的发票', icon: 'file' },
+    { index: '/notices', label: '公告通知', icon: 'megaphone' },
+    { index: '/messages', label: '消息中心', icon: 'bell' }
+  ]
+})
+
+const adminGroups = computed(() => menuGroupsForRole(auth.role))
+const hasMenus = computed(() => residentMenus.value.length > 0 || adminGroups.value.length > 0)
+const defaultOpenGroups = computed(() => adminGroups.value.filter((g) => g.defaultOpen).map((g) => g.key))
+
+// 账单出账/缴费流水共用 /admin/bills，用 query 区分高亮；其他路由使用 path
+const activeMenu = computed(() => {
+  if (route.path === '/admin/bills') {
+    if (route.query.action === 'generate') return '/admin/bills?action=generate'
+    if (route.query.view === 'payments') return '/admin/bills?view=payments'
+    return '/admin/bills'
   }
-  if (auth.role === 'STAFF') {
-    return [
-      { index: '/me/profile', label: '个人中心', icon: 'user' },
-      { index: '/admin/dashboard', label: '经营看板', icon: 'chart' },
-      { index: '/admin/orders', label: '工单管理', icon: 'wrench' },
-      { index: '/admin/inspections', label: '巡检管理', icon: 'clipboard' },
-      { index: '/admin/visitors', label: '访客管理', icon: 'users' },
-      { index: '/admin/bills', label: '费用管理', icon: 'receipt' },
-      { index: '/admin/finance-report', label: '财务报表', icon: 'wallet' },
-      { index: '/admin/invoices', label: '发票管理', icon: 'file' },
-      { index: '/admin/leases', label: '租赁合同', icon: 'file' },
-      { index: '/admin/devices', label: '设备管理', icon: 'cpu' },
-      { index: '/admin/keys', label: '钥匙管理', icon: 'key' },
-      { index: '/admin/renovations', label: '装修备案', icon: 'hammer' },
-      { index: '/admin/notices', label: '公告管理', icon: 'megaphone' },
-      { index: '/messages', label: '消息中心', icon: 'bell' }
-    ]
-  }
-  if (auth.role === 'ADMIN') {
-    return [
-      { index: '/me/profile', label: '个人中心', icon: 'user' },
-      { index: '/admin/dashboard', label: '经营看板', icon: 'chart' },
-      { index: '/admin/orders', label: '工单管理', icon: 'wrench' },
-      { index: '/admin/visitors', label: '访客管理', icon: 'users' },
-      { index: '/admin/inspections', label: '巡检管理', icon: 'clipboard' },
-      { index: '/admin/devices', label: '设备管理', icon: 'cpu' },
-      { index: '/admin/leases', label: '租赁合同', icon: 'file' },
-      { index: '/admin/keys', label: '钥匙管理', icon: 'key' },
-      { index: '/admin/renovations', label: '装修备案', icon: 'hammer' },
-      { index: '/admin/notices', label: '公告管理', icon: 'megaphone' },
-      { index: '/admin/projects', label: '小区管理', icon: 'building' },
-      { index: '/admin/properties', label: '房产结构', icon: 'layers' },
-      { index: '/admin/overview', label: '房屋总览', icon: 'home' },
-      { index: '/admin/houses', label: '基础数据', icon: 'home' },
-      { index: '/admin/users', label: '用户管理', icon: 'users' },
-      { index: '/admin/invoices', label: '发票管理', icon: 'file' },
-      { index: '/admin/finance-report', label: '财务报表', icon: 'wallet' },
-      { index: '/admin/ranking-config', label: '排名配置', icon: 'trophy' },
-      { index: '/admin/permissions', label: '权限配置', icon: 'shield' },
-      { index: '/admin/configs', label: '系统配置', icon: 'gear' },
-      { index: '/admin/jobs', label: '定时任务', icon: 'clock' },
-      { index: '/admin/consistency-check', label: '一致性校验', icon: 'shield' },
-      { index: '/admin/login-logs', label: '登录日志', icon: 'list' },
-      { index: '/messages', label: '消息中心', icon: 'bell' }
-    ]
-  }
-  return []
+  return route.path
 })
 
 const isCollapsed = computed(() => props.collapsed && !props.inDrawer)
@@ -93,17 +59,35 @@ function onSelect(index) {
 <template>
   <aside class="app-sidebar" :class="{ 'is-collapsed': isCollapsed, 'is-drawer': inDrawer }">
     <el-menu
-      v-if="menus.length"
-      :default-active="route.path"
+      v-if="hasMenus"
+      :default-active="activeMenu"
+      :default-openeds="defaultOpenGroups"
       :collapse="isCollapsed"
       :collapse-transition="false"
       class="side-menu"
       @select="onSelect"
     >
-      <el-menu-item v-for="m in menus" :key="m.index" :index="m.index">
-        <AppIcon :name="m.icon" :size="18" />
-        <template #title>{{ m.label }}</template>
-      </el-menu-item>
+      <!-- 住户：保持原扁平菜单 -->
+      <template v-if="auth.role === 'RESIDENT'">
+        <el-menu-item v-for="m in residentMenus" :key="m.index" :index="m.index">
+          <AppIcon :name="m.icon" :size="18" />
+          <template #title>{{ m.label }}</template>
+        </el-menu-item>
+      </template>
+
+      <!-- 员工/超管：四组分组菜单；员工只可见日常运营，超管可见全部 -->
+      <template v-else>
+        <el-sub-menu v-for="group in adminGroups" :key="group.key" :index="group.key">
+          <template #title>
+            <AppIcon :name="group.icon" :size="18" />
+            <span>{{ group.title }}</span>
+          </template>
+          <el-menu-item v-for="m in group.items" :key="m.key" :index="m.path">
+            <AppIcon :name="m.icon" :size="18" />
+            <template #title>{{ m.label }}</template>
+          </el-menu-item>
+        </el-sub-menu>
+      </template>
     </el-menu>
   </aside>
 </template>
@@ -155,6 +139,18 @@ function onSelect(index) {
 }
 .side-menu :deep(.el-menu-item .app-icon) {
   flex: 0 0 auto;
+}
+.side-menu :deep(.el-sub-menu__title) {
+  height: 44px;
+  line-height: 44px;
+  border-radius: var(--pms-radius-md);
+  padding: 0 var(--pms-spacing-12) !important;
+  font-size: var(--pms-font-size-14);
+  font-weight: var(--pms-font-weight-semibold);
+  color: var(--pms-color-text-secondary);
+}
+.side-menu :deep(.el-sub-menu .el-menu-item) {
+  padding-left: 40px !important;
 }
 .side-menu :deep(.el-menu-item.is-active) {
   color: var(--pms-color-primary);

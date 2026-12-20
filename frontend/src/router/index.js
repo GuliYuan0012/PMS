@@ -10,7 +10,7 @@ const routes = [
     redirect: () => {
       const auth = useAuthStore()
       if (!auth.isLoggedIn) return '/login'
-      if (auth.role === 'ADMIN') return '/admin/users'
+      if (auth.role === 'ADMIN') return '/admin/dashboard'
       if (auth.role === 'STAFF') return '/admin/orders'
       return '/home'
     }
@@ -109,13 +109,13 @@ const routes = [
     path: '/admin/orders',
     name: 'admin-orders',
     component: () => import('@/views/AdminOrdersView.vue'),
-    meta: { title: '工单管理', requiresAuth: true, roles: ['STAFF'] }
+    meta: { title: '工单管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
   {
     path: '/admin/bills',
     name: 'admin-bills',
     component: () => import('@/views/AdminBillsView.vue'),
-    meta: { title: '费用管理', requiresAuth: true, roles: ['STAFF'] }
+    meta: { title: '费用管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
   {
     path: '/admin/ranking-config',
@@ -190,6 +190,18 @@ const routes = [
     name: 'admin-login-logs',
     component: () => import('@/views/AdminLoginLogView.vue'),
     meta: { title: '登录日志', requiresAuth: true, roles: ['ADMIN'] }
+  },
+  {
+    path: '/admin/parking',
+    name: 'admin-parking',
+    component: () => import('@/views/PlaceholderView.vue'),
+    meta: { title: '停车管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+  },
+  {
+    path: '/admin/audit-logs',
+    name: 'admin-audit-logs',
+    component: () => import('@/views/PlaceholderView.vue'),
+    meta: { title: '审计日志', requiresAuth: true, roles: ['ADMIN'] }
   },
   {
     path: '/admin/jobs',

@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { paymentList, confirmPayment, rejectPayment } from '@/api/admin'
 import request from '@/api/request'
@@ -10,6 +11,10 @@ import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import { DANGER_CONFIRM } from '@/config/confirmMessages'
+
+const route = useRoute()
+const pageTitle = computed(() => route.query.action === 'generate' ? '账单出账' : route.query.view === 'payments' ? '缴费流水' : '费用管理')
+const pageSubtitle = computed(() => route.query.action === 'generate' ? '按账期批量生成住户账单' : route.query.view === 'payments' ? '查看并确认住户的缴费流水' : '确认或驳回住户的缴费流水')
 
 const loading = ref(false)
 const list = ref([])
@@ -111,13 +116,23 @@ function onRowAction(key, row) {
   else if (key === 'reject') openReject(row)
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  if (route.query.action === 'generate') openGenerate()
+})
+
+watch(
+  () => route.query.action,
+  (action) => {
+    if (action === 'generate') openGenerate()
+  }
+)
 </script>
 
 <template>
   <ListPage
-    title="费用管理"
-    subtitle="确认或驳回住户的缴费流水"
+    :title="pageTitle"
+    :subtitle="pageSubtitle"
     :columns="columns"
     :data="list"
     :loading="loading"
