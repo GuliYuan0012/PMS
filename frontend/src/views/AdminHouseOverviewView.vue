@@ -4,8 +4,14 @@ import { ElMessage } from 'element-plus'
 import request from '@/api/request'
 import StatusBadge from '@/components/StatusBadge.vue'
 
+const props = defineProps({
+  houses: { type: Array, default: null },
+  embedded: { type: Boolean, default: false }
+})
+
 const loading = ref(false)
-const houses = ref([])
+const loadedHouses = ref([])
+const houseList = computed(() => props.houses ?? loadedHouses.value)
 
 /** 当前下钻层级：phase（期）→ unit（单元）→ floor（楼层房屋） */
 const level = ref('phase')
@@ -15,7 +21,7 @@ const activeUnit = ref('')
 /** 期：按 building_no 分组 */
 const phases = computed(() => {
   const map = new Map()
-  for (const h of houses.value) {
+  for (const h of houseList.value) {
     const key = h.building_no || '未知'
     if (!map.has(key)) map.set(key, { name: key, units: new Set(), houses: 0 })
     const item = map.get(key)
@@ -30,7 +36,7 @@ const phases = computed(() => {
 /** 单元：当前期下的 unit_no 分组 */
 const units = computed(() => {
   const map = new Map()
-  for (const h of houses.value) {
+  for (const h of houseList.value) {
     if ((h.building_no || '未知') !== activePhase.value) continue
     const key = h.unit_no || '1'
     if (!map.has(key)) map.set(key, { name: key, floors: new Set(), houses: 0 })
@@ -46,7 +52,7 @@ const units = computed(() => {
 /** 楼层：当前期 + 当前单元下的房屋，按楼层分组 */
 const floors = computed(() => {
   const map = new Map()
-  for (const h of houses.value) {
+  for (const h of houseList.value) {
     if ((h.building_no || '未知') !== activePhase.value) continue
     if ((h.unit_no || '1') !== activeUnit.value) continue
     const f = floorOf(h.room_no)
@@ -100,7 +106,7 @@ async function loadHouses() {
       if (all.length >= (data.total || 0) || !(data.list || []).length) break
       page += 1
     }
-    houses.value = all
+    loadedHouses.value = all
   } catch {
     // 错误提示由请求拦截器统一显示（管理端技术错误含 requestId）
   } finally {
@@ -108,12 +114,14 @@ async function loadHouses() {
   }
 }
 
-onMounted(loadHouses)
+onMounted(() => {
+  if (props.houses === null) loadHouses()
+})
 </script>
 
 <template>
   <div class="page">
-    <div class="page-head">
+    <div v-if="!embedded" class="page-head">
       <h2 class="page-title">房屋总览</h2>
       <p class="page-subtitle">按「期 → 单元 → 楼层」逐级查看房屋分布</p>
     </div>
@@ -128,7 +136,7 @@ onMounted(loadHouses)
         <span class="sep">/</span>
         <span class="current">{{ activeUnit }} 单元</span>
       </template>
-      <el-tag type="info" effect="plain" round class="total">共 {{ houses.length }} 套房屋</el-tag>
+      <el-tag type="info" effect="plain" round class="total">共 {{ houseList.length }} 套房屋</el-tag>
     </div>
 
     <!-- 第一层：期数 -->

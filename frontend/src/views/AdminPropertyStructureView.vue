@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
 import { friendlyError } from '@/utils/error'
@@ -15,12 +16,21 @@ import AppIcon from '@/components/AppIcon.vue'
 import PropertyTree from '@/components/PropertyTree.vue'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
-import ListActions from '@/components/ListActions.vue'
+import AdminHouseOverviewView from '@/views/AdminHouseOverviewView.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
 
 const ROOM_TYPE = { RESIDENTIAL: '住宅', SHOP: '商铺', PARKING: '车位' }
+const ROLE_TEXT = { OWNER: '业主', FAMILY: '家庭成员', TENANT: '租户' }
 
+const route = useRoute()
+const activeTab = ref(route.query.tab === 'overview' ? 'overview' : 'rooms')
+watch(
+  () => route.query.tab,
+  (tab) => {
+    activeTab.value = tab === 'overview' ? 'overview' : 'rooms'
+  }
+)
 const { isMobile } = useBreakpoint()
 const loading = ref(false)
 const projects = ref([])
@@ -34,6 +44,27 @@ function emptySelection() {
 }
 
 const treeData = computed(() => buildTree(tree.value))
+
+const overviewHouses = computed(() => {
+  const out = []
+  for (const project of tree.value) {
+    for (const building of project.buildings || []) {
+      for (const unit of building.units || []) {
+        for (const room of unit.rooms || []) {
+          out.push({
+            id: room.roomId,
+            building_no: building.name,
+            unit_no: unit.name,
+            room_no: room.roomNo,
+            area: room.area,
+            status: room.status
+          })
+        }
+      }
+    }
+  }
+  return out
+})
 
 function buildTree(nodes) {
   const out = []
@@ -338,29 +369,125 @@ async function saveRoom() {
 
 async function removeRoom(row) {
   try {
+    await ElMessageBox.confirm(DANGER_CONFIRM.deleteRoom(row.roomNo), '删除确认', {
+      type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+  try {
     await deleteRoom(row.roomId)
     ElMessage.success('已删除')
     if (rooms.value.length === 1 && roomPage.value > 1) roomPage.value -= 1
     await loadRooms()
     await loadTree()
   } catch {
-    // 错误提示由请求拦截器统一显示
+    // 错误提示由请求拦截器统一显示（含 42201 友好文案）
   }
 }
 
-function roomActions(row) {
-  return [
-    { key: 'edit', label: '编辑', icon: 'edit' },
-    {
-      key: 'delete', label: '删除', icon: 'trash', type: 'danger',
-      confirm: DANGER_CONFIRM.deleteRoom(row.roomNo)
-    }
-  ]
+// ---------------- 绑定住户（行内小窗） ----------------
+const bindDialog = ref(false)
+const bindRoom = ref(null)
+const ownerKeyword = ref('')
+const owners = ref([])
+const ownersLoading = ref(false)
+const selectedOwnerId = ref(null)
+const bindRole = ref('OWNER')
+const boundResidents = ref([])
+const binding = ref(false)
+let ownerSearchTimer = null
+
+const ownerOptions = computed(() => owners.value.filter((owner) => (
+  !boundResidents.value.some((resident) => Number(resident.user_id) === Number(owner.id))
+)))
+
+async function searchOwners() {
+  ownersLoading.value = true
+  try {
+    const data = await request.get('/admin/users', {
+      params: {
+        page: 1,
+        pageSize: 20,
+        userType: 'RESIDENT',
+        status: 'ACTIVE',
+        keyword: ownerKeyword.value.trim() || undefined
+      },
+      silentError: true
+    })
+    // 只展示启用中的住户，禁用/软删账号不出现
+    owners.value = (data.list || []).filter((user) => user.status === 'ACTIVE')
+  } catch {
+    owners.value = []
+  } finally {
+    ownersLoading.value = false
+  }
 }
 
-function onRoomAction(key, row) {
-  if (key === 'edit') openEditRoom(row)
-  else if (key === 'delete') removeRoom(row)
+function onOwnerKeywordInput() {
+  if (ownerSearchTimer) clearTimeout(ownerSearchTimer)
+  ownerSearchTimer = setTimeout(searchOwners, 300)
+}
+
+async function loadBoundResidents(roomId) {
+  try {
+    const data = await request.get(`/admin/houses/${roomId}/residents`)
+    // 已解绑（MOVED_OUT）等软删关系不在当前绑定中显示
+    boundResidents.value = (data || []).filter((resident) => resident.status === 'ACTIVE')
+  } catch {
+    boundResidents.value = []
+  }
+}
+
+async function openBind(row) {
+  bindRoom.value = row
+  ownerKeyword.value = ''
+  selectedOwnerId.value = null
+  bindRole.value = 'OWNER'
+  bindDialog.value = true
+  await Promise.all([searchOwners(), loadBoundResidents(row.roomId)])
+}
+
+async function submitBind() {
+  if (!selectedOwnerId.value) {
+    ElMessage.warning('请选择要绑定的业主')
+    return
+  }
+  if (binding.value || !bindRoom.value) return
+  binding.value = true
+  try {
+    await request.post(`/admin/houses/${bindRoom.value.roomId}/residents`, {
+      userId: Number(selectedOwnerId.value),
+      role: bindRole.value
+    })
+    ElMessage.success('已绑定')
+    selectedOwnerId.value = null
+    await loadBoundResidents(bindRoom.value.roomId)
+    await searchOwners()
+  } catch {
+    // 拦截器已提示
+  } finally {
+    binding.value = false
+  }
+}
+
+async function unbindResident(row) {
+  if (!bindRoom.value) return
+  try {
+    await ElMessageBox.confirm(DANGER_CONFIRM.unbindResident(row.real_name || '该住户'), '解绑确认', {
+      type: 'warning', confirmButtonText: '确认解绑', cancelButtonText: '取消'
+    })
+  } catch {
+    return
+  }
+  try {
+    await request.delete(`/admin/houses/${bindRoom.value.roomId}/residents/${row.id}`)
+    ElMessage.success('已解绑')
+    await loadBoundResidents(bindRoom.value.roomId)
+    await searchOwners()
+  } catch {
+    // 拦截器已提示
+  }
 }
 
 // ---------------- Excel 导入 ----------------
@@ -405,12 +532,9 @@ async function doImport() {
     importDialog.value = false
     await loadRooms()
     await loadTree()
-    if (failedCount) {
-      ElMessage.warning(`导入完成：成功 ${importResult.value.success} 条，失败 ${failedCount} 条`)
-      failureDialog.value = true
-    } else {
-      ElMessage.success(`导入完成：成功 ${importResult.value.success} 条`)
-    }
+    if (failedCount) ElMessage.warning(`导入完成：成功 ${importResult.value.success} 条，失败 ${failedCount} 条`)
+    else ElMessage.success(`导入完成：成功 ${importResult.value.success} 条`)
+    failureDialog.value = true
   } finally {
     importing.value = false
   }
@@ -433,8 +557,8 @@ onMounted(async () => {
 <template>
   <div class="page">
     <div class="page-head">
-      <h2 class="page-title">房产结构</h2>
-      <p class="page-subtitle">小区 → 楼栋 → 单元 → 房间 的层级维护；左侧选单元，右侧管理房间</p>
+      <h2 class="page-title">房产档案</h2>
+      <p class="page-subtitle">顶部切换小区；左侧小区 → 楼栋 → 单元树，右侧管理房间；房屋总览已并入「总览」tab</p>
     </div>
 
     <div class="toolbar">
@@ -442,10 +566,13 @@ onMounted(async () => {
         <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
       </el-select>
       <el-button type="primary" @click="openCreateBuilding">新增楼栋</el-button>
-      <el-button @click="loadTree">刷新</el-button>
+      <el-button @click="openImport">Excel 导入</el-button>
       <el-button link type="primary" @click="onDownloadTemplate">下载导入模板</el-button>
+      <el-button @click="loadTree">刷新</el-button>
     </div>
 
+    <el-tabs v-model="activeTab" class="archive-tabs">
+      <el-tab-pane label="房间" name="rooms">
     <!-- 移动端：树改为抽屉入口 -->
     <div v-if="isMobile" class="mobile-tree-bar">
       <el-button type="primary" plain @click="treeDrawer = true">
@@ -503,7 +630,6 @@ onMounted(async () => {
             <el-button type="primary" size="small" :disabled="!selectedUnit" @click="openCreateRoom">
               新增房间
             </el-button>
-            <el-button size="small" :disabled="!selectedUnit" @click="openImport">Excel 导入</el-button>
           </div>
         </template>
 
@@ -528,7 +654,7 @@ onMounted(async () => {
           empty-hint="点击「新增房间」逐个创建，或使用「Excel 导入」批量导入"
           :pagination="{ page: roomPage, pageSize: roomPageSize, total: roomTotal, pageSizes: [10, 20, 50] }"
           :hide-on-single-page="true"
-          :actions-width="80"
+          :actions-width="190"
           @page-change="onRoomPageChange"
         >
           <template #roomType="{ row }">{{ label(ROOM_TYPE, row.roomType) }}</template>
@@ -536,7 +662,11 @@ onMounted(async () => {
             <StatusBadge module="ROOM" :status="row.status" size="sm" />
           </template>
           <template #actions="{ row }">
-            <ListActions :row="row" :actions="roomActions(row)" @action="onRoomAction" />
+            <div class="row-actions">
+              <el-button link type="primary" @click="openEditRoom(row)">编辑</el-button>
+              <el-button link type="primary" @click="openBind(row)">绑定住户</el-button>
+              <el-button link type="danger" @click="removeRoom(row)">删除</el-button>
+            </div>
           </template>
           <template #empty-action>
             <el-button type="primary" plain size="small" @click="openCreateRoom">新增房间</el-button>
@@ -544,6 +674,11 @@ onMounted(async () => {
         </ResponsiveTable>
       </el-card>
     </div>
+      </el-tab-pane>
+      <el-tab-pane label="总览" name="overview">
+        <AdminHouseOverviewView embedded :houses="overviewHouses" />
+      </el-tab-pane>
+    </el-tabs>
 
     <!-- 移动端树抽屉 -->
     <el-drawer
@@ -654,7 +789,7 @@ onMounted(async () => {
     </el-dialog>
 
     <!-- 导入失败明细（手机底部抽屉 / PC 居中弹窗） -->
-    <ResponsiveSheet v-model="failureDialog" title="导入失败明细" width="560px" drawer-size="78%">
+    <ResponsiveSheet v-model="failureDialog" title="导入结果" width="560px" drawer-size="78%">
       <el-alert
         v-if="importResult"
         :closable="false"
@@ -662,6 +797,7 @@ onMounted(async () => {
         show-icon
         :title="`共 ${importResult.total} 行：成功 ${importResult.success} 条，失败 ${importResult.failed?.length || 0} 条`"
       />
+      <h4 v-if="importResult?.failed?.length" class="failure-title">失败明细</h4>
       <ResponsiveTable
         class="failure-table"
         :columns="failureColumns"
@@ -672,6 +808,80 @@ onMounted(async () => {
       />
       <template #footer>
         <el-button type="primary" @click="failureDialog = false">知道了</el-button>
+      </template>
+    </ResponsiveSheet>
+
+    <!-- 行内绑定住户：小窗搜索业主，不跳页 -->
+    <ResponsiveSheet v-model="bindDialog" title="绑定住户" width="480px" drawer-size="78%">
+      <template v-if="bindRoom">
+        <div class="bind-room">
+          房间：{{ selectedBuilding?.name || '' }} {{ selectedBuilding ? '栋' : '' }} {{ selectedUnit?.name || '' }} {{ bindRoom.roomNo }}
+        </div>
+
+        <div class="bind-section">
+          <div class="bind-label">当前已绑定住户</div>
+          <div v-if="boundResidents.length" class="bound-list">
+            <div v-for="resident in boundResidents" :key="resident.id" class="bound-item">
+              <div class="bound-main">
+                <strong>{{ resident.real_name || '住户' }}</strong>
+                <span>{{ resident.phone || '' }} · {{ ROLE_TEXT[resident.role] || resident.role }}</span>
+              </div>
+              <el-button link type="danger" @click="unbindResident(resident)">解绑</el-button>
+            </div>
+          </div>
+          <p v-else class="bind-empty">暂无绑定住户</p>
+        </div>
+
+        <div class="bind-section">
+          <div class="bind-label">搜索业主（仅启用中的住户）</div>
+          <el-input
+            v-model="ownerKeyword"
+            placeholder="输入姓名或手机号搜索"
+            clearable
+            @input="onOwnerKeywordInput"
+            @keyup.enter="searchOwners"
+          >
+            <template #append>
+              <el-button @click="searchOwners">搜索</el-button>
+            </template>
+          </el-input>
+          <div v-loading="ownersLoading" class="owner-list">
+            <button
+              v-for="owner in ownerOptions"
+              :key="owner.id"
+              type="button"
+              class="owner-item"
+              :class="{ 'is-active': Number(selectedOwnerId) === Number(owner.id) }"
+              @click="selectedOwnerId = owner.id"
+            >
+              <span class="owner-main">
+                <strong>{{ owner.realName || `住户 #${owner.id}` }}</strong>
+                <span>{{ owner.phone || '—' }}</span>
+              </span>
+              <AppIcon v-if="Number(selectedOwnerId) === Number(owner.id)" name="check" :size="16" />
+            </button>
+            <p v-if="!ownersLoading && !ownerOptions.length" class="bind-empty">
+              {{ ownerKeyword.trim() ? '没有找到可绑定的业主' : '暂无可绑定住户' }}
+            </p>
+          </div>
+          <div class="bind-role-row">
+            <span class="bind-label">绑定角色</span>
+            <el-select v-model="bindRole" style="width: 150px">
+              <el-option label="业主" value="OWNER" />
+              <el-option label="家庭成员" value="FAMILY" />
+              <el-option label="租户" value="TENANT" />
+            </el-select>
+          </div>
+        </div>
+      </template>
+      <template #footer>
+        <el-button @click="bindDialog = false">关闭</el-button>
+        <el-button
+          type="primary"
+          :loading="binding"
+          :disabled="!selectedOwnerId"
+          @click="submitBind"
+        >绑定</el-button>
       </template>
     </ResponsiveSheet>
   </div>
@@ -720,6 +930,32 @@ onMounted(async () => {
 .tree-trigger-text { margin-left: var(--pms-spacing-4); }
 .hint { color: var(--pms-color-text-muted); font-size: var(--pms-font-size-12); line-height: 1.7; margin: 0 0 var(--pms-spacing-12); }
 .failure-table { margin-top: var(--pms-spacing-12); }
+.failure-title { margin: var(--pms-spacing-12) 0 var(--pms-spacing-4); font-size: var(--pms-font-size-14); color: var(--pms-color-text); }
+.archive-tabs :deep(.el-tabs__header) { margin-bottom: var(--pms-spacing-12); }
+.row-actions { display: inline-flex; align-items: center; gap: var(--pms-spacing-4); flex-wrap: wrap; }
+.row-actions :deep(.el-button) { padding: 0; height: auto; }
+.bind-room {
+  margin-bottom: var(--pms-spacing-12);
+  padding: var(--pms-spacing-8) var(--pms-spacing-12);
+  border-radius: var(--pms-radius-md);
+  background: var(--pms-color-surface-muted);
+  color: var(--pms-color-text-secondary);
+  font-size: var(--pms-font-size-12);
+}
+.bind-section { margin-bottom: var(--pms-spacing-16); }
+.bind-label { margin-bottom: var(--pms-spacing-8); color: var(--pms-color-text-secondary); font-size: var(--pms-font-size-12); font-weight: var(--pms-font-weight-medium); }
+.bind-empty { margin: var(--pms-spacing-8) 0 0; color: var(--pms-color-text-muted); font-size: var(--pms-font-size-12); }
+.bound-list { display: flex; flex-direction: column; gap: var(--pms-spacing-8); }
+.bound-item { display: flex; align-items: center; justify-content: space-between; gap: var(--pms-spacing-8); padding: var(--pms-spacing-8) var(--pms-spacing-12); border: 1px solid var(--pms-color-border); border-radius: var(--pms-radius-md); }
+.bound-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bound-main span { color: var(--pms-color-text-muted); font-size: var(--pms-font-size-12); }
+.owner-list { display: flex; flex-direction: column; gap: var(--pms-spacing-8); max-height: 220px; overflow-y: auto; margin-top: var(--pms-spacing-8); }
+.owner-item { display: flex; align-items: center; justify-content: space-between; gap: var(--pms-spacing-8); width: 100%; padding: var(--pms-spacing-8) var(--pms-spacing-12); border: 1px solid var(--pms-color-border); border-radius: var(--pms-radius-md); background: var(--pms-color-surface); text-align: left; cursor: pointer; }
+.owner-item.is-active { border-color: var(--pms-color-primary); background: var(--pms-color-primary-soft); color: var(--pms-color-primary); }
+.owner-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.owner-main span { color: var(--pms-color-text-muted); font-size: var(--pms-font-size-12); }
+.bind-role-row { display: flex; align-items: center; gap: var(--pms-spacing-12); margin-top: var(--pms-spacing-12); }
+.bind-role-row .bind-label { margin-bottom: 0; }
 @media (max-width: 900px) {
   .layout { flex-direction: column; }
   .tree-card { width: 100%; flex: 1 1 auto; }

@@ -137,8 +137,8 @@ const routes = [
   },  {
     path: '/admin/overview',
     name: 'admin-overview',
-    component: () => import('@/views/AdminHouseOverviewView.vue'),
-    meta: { title: '房屋总览', requiresAuth: true, roles: ['ADMIN'] }
+    redirect: { path: '/admin/properties', query: { tab: 'overview' } },
+    meta: { title: '房产档案', requiresAuth: true, roles: ['ADMIN'] }
   },  {
     path: '/admin/projects',
     name: 'admin-projects',
@@ -148,7 +148,7 @@ const routes = [
     path: '/admin/properties',
     name: 'admin-properties',
     component: () => import('@/views/AdminPropertyStructureView.vue'),
-    meta: { title: '房产结构', requiresAuth: true, roles: ['ADMIN'] }
+    meta: { title: '房产档案', requiresAuth: true, roles: ['ADMIN'] }
   },  {
     path: '/admin/dashboard',
     name: 'admin-dashboard',
@@ -243,8 +243,8 @@ const routes = [
   {
     path: '/admin/houses',
     name: 'admin-houses',
-    component: () => import('@/views/AdminHousesView.vue'),
-    meta: { title: '基础数据', requiresAuth: true, roles: ['ADMIN'] }
+    redirect: '/admin/properties',
+    meta: { title: '房产档案', requiresAuth: true, roles: ['ADMIN'] }
   },
   {
     path: '/admin/permissions',

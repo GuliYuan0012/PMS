@@ -27,9 +27,7 @@ export const ADMIN_MENU_GROUPS = Object.freeze([
     defaultOpen: true,
     roles: ['ADMIN'],
     items: [
-      { key: 'properties', label: '小区/楼栋/房间', icon: 'layers', path: '/admin/properties' },
-      { key: 'overview', label: '房屋总览', icon: 'home', path: '/admin/overview' },
-      { key: 'residents', label: '住户绑定', icon: 'users', path: '/admin/houses' },
+      { key: 'properties', label: '房产档案', icon: 'layers', path: '/admin/properties' },
       { key: 'leases', label: '合同', icon: 'file', path: '/admin/leases' }
     ]
   },
