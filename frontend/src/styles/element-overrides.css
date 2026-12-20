@@ -358,3 +358,100 @@
     max-width: 100vw;
   }
 }
+
+
+/* ---------- 移动端触控点击区域 >= 44px ---------- */
+@media (max-width: 767.98px) {
+  .el-button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .el-button.is-link,
+  .el-button.is-text {
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .el-input__wrapper,
+  .el-select__wrapper {
+    min-height: 44px;
+  }
+  .el-textarea__inner {
+    min-height: 44px;
+  }
+  .el-checkbox,
+  .el-radio {
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  .el-radio-button,
+  .el-radio-button__inner {
+    min-height: 44px;
+  }
+  .el-radio-button__inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .el-switch {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .el-pagination .btn-prev,
+  .el-pagination .btn-next,
+  .el-pager li {
+    min-width: 44px;
+    height: 44px;
+    line-height: 44px;
+  }
+  .el-dialog__headerbtn,
+  .el-message-box__headerbtn,
+  .el-drawer__close-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .el-dialog__headerbtn,
+  .el-message-box__headerbtn {
+    top: 6px;
+    right: 6px;
+  }
+  .el-link,
+  .el-tabs__item {
+    min-height: 44px;
+  }
+  .el-button.list-action-btn {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+  .crumb-link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .rdp-mobile {
+    min-height: 44px !important;
+  }
+  .rdp-native {
+    height: 42px !important;
+  }
+  .tree-node,
+  .el-tree-node__content {
+    min-height: 44px;
+  }
+  .node-action {
+    width: 44px;
+    height: 44px;
+  }
+  .img-remove {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .img-add {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+}

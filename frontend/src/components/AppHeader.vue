@@ -144,6 +144,8 @@ function handleLogout() {
 
 @media (max-width: 767.98px) {
   .app-header { padding: 0 var(--pms-spacing-12); gap: var(--pms-spacing-8); }
+  .menu-button { width: 44px; height: 44px; }
+  .brand { min-height: 44px; }
   .brand { font-size: var(--pms-font-size-14); gap: var(--pms-spacing-4); }
   .brand::before { width: 26px; height: 26px; border-radius: var(--pms-radius-sm); }
 }

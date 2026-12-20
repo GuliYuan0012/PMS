@@ -101,6 +101,16 @@ const shellClass = computed(() => ({
   padding: var(--pms-spacing-16) var(--pms-spacing-16) 48px;
 }
 
+@media (max-width: 767.98px) {
+  .app-main.is-mobile-readonly .list-actions,
+  .app-main.is-mobile-readonly .rt-card-actions,
+  .app-main.is-mobile-readonly .lp-head-actions,
+  .app-main.is-mobile-readonly .rooms-head .el-button,
+  .app-main.is-mobile-readonly .node-actions {
+    display: none !important;
+  }
+}
+
 /* <768：抽屉导航 + 单列内容 */
 .app-shell.layout-mobile .app-body {
   flex-direction: column;
