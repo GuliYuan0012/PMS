@@ -2,7 +2,8 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
-import { CHARGE_TYPE, HOUSE_STATUS, RESIDENT_STATUS, label } from '@/utils/labels'
+import { CHARGE_TYPE, label } from '@/utils/labels'
+import StatusBadge from '@/components/StatusBadge.vue'
 
 const tab = ref('houses')
 const loading = ref(false)
@@ -128,7 +129,7 @@ onMounted(() => {
           <el-table-column prop="unit_no" label="单元" width="100" />
           <el-table-column prop="room_no" label="房号" width="110" />
           <el-table-column prop="area" label="面积(㎡)" width="110" />
-          <el-table-column label="状态" width="110"><template #default="{ row }">{{ label(HOUSE_STATUS, row.status) }}</template></el-table-column>
+          <el-table-column label="状态" width="110"><template #default="{ row }"><StatusBadge module="HOUSE_STATUS" :status="row.status" size="sm" /></template></el-table-column>
           <el-table-column label="操作">
             <template #default="{ row }">
               <el-button type="primary" link @click="openResidents(row)">住户关系</el-button>
@@ -206,7 +207,7 @@ onMounted(() => {
         </el-table-column>
         <el-table-column label="状态" width="90">
           <template #default="{ row }">
-            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ label(RESIDENT_STATUS, row.status) }}</el-tag>
+            <StatusBadge module="RESIDENT_STATUS" :status="row.status" size="sm" />
           </template>
         </el-table-column>
         <el-table-column label="操作">

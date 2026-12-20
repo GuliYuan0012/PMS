@@ -5,6 +5,7 @@ import { adminInvoices, issueInvoice, cancelInvoice } from '@/api/invoice'
 import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 import { formatDateTime, formatMoney } from '@/utils/format'
 
 const TYPE = { NORMAL: '普票', SPECIAL: '专票' }
@@ -148,9 +149,7 @@ onMounted(load)
   >
     <template #filters>
       <el-select v-model="filter.status" placeholder="全部状态" clearable>
-        <el-option label="待开票" value="PENDING" />
-        <el-option label="已开票" value="ISSUED" />
-        <el-option label="已作废" value="CANCELED" />
+          <el-option v-for="opt in statusOptions('INVOICE')" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
       <el-input v-model="filter.keyword" placeholder="业主/抬头/税号/发票号/手机" clearable @keyup.enter="search" />
     </template>

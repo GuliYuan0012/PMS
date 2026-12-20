@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { statusLabel, statusOptions } from '@/config/statusMap'
 import {
   listDevices, warrantyExpiring, createDevice, updateDevice,
   changeDeviceStatus, deleteDevice
@@ -10,11 +12,7 @@ import {
 const DEVICE_TYPE = {
   ELEVATOR: '电梯', FIRE: '消防', PUMP: '水泵', ACCESS: '门禁', SURVEILLANCE: '监控'
 }
-const DEVICE_STATUS = {
-  NORMAL: '正常', REPAIRING: '维修中', DISABLED: '停用', SCRAPPED: '报废'
-}
-const statusType = { NORMAL: 'success', REPAIRING: 'warning', DISABLED: 'info', SCRAPPED: 'danger' }
-const STATUS_ORDER = ['NORMAL', 'REPAIRING', 'DISABLED', 'SCRAPPED']
+const deviceStatusOptions = statusOptions('DEVICE')
 
 const loading = ref(false)
 const list = ref([])
@@ -237,7 +235,7 @@ onMounted(async () => {
         <el-option v-for="(label, key) in DEVICE_TYPE" :key="key" :label="label" :value="key" />
       </el-select>
       <el-select v-model="filter.status" placeholder="全部状态" clearable style="width: 130px" @change="page = 1; load()">
-        <el-option v-for="(label, key) in DEVICE_STATUS" :key="key" :label="label" :value="key" />
+        <el-option v-for="opt in deviceStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
       <el-input v-model="filter.keyword" placeholder="名称/位置/品牌/责任人" clearable style="width: 200px" @keyup.enter="page = 1; load()" />
       <el-checkbox v-model="filter.warrantyExpiring" @change="page = 1; load()">保修 30 天内到期</el-checkbox>
@@ -282,7 +280,7 @@ onMounted(async () => {
       </el-table-column>
       <el-table-column label="状态" width="90">
         <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'" size="small">{{ DEVICE_STATUS[row.status] || row.status }}</el-tag>
+          <StatusBadge module="DEVICE" :status="row.status" size="sm" />
         </template>
       </el-table-column>
       <el-table-column prop="owner_name" label="责任人" width="90" />
@@ -342,7 +340,7 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item v-if="editingId" label="状态">
           <el-select v-model="form.status" style="width: 100%">
-            <el-option v-for="s in STATUS_ORDER" :key="s" :label="DEVICE_STATUS[s]" :value="s" />
+            <el-option v-for="opt in deviceStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
       </el-form>
@@ -354,10 +352,10 @@ onMounted(async () => {
 
     <el-dialog v-model="statusDialog" title="变更设备状态" width="380px">
       <p v-if="statusTarget" class="hint">
-        {{ statusTarget.name }}（当前：{{ DEVICE_STATUS[statusTarget.status] }}）
+        {{ statusTarget.name }}（当前：{{ statusLabel('DEVICE', statusTarget.status) }}）
       </p>
       <el-select v-model="newStatus" style="width: 100%">
-        <el-option v-for="s in STATUS_ORDER" :key="s" :label="DEVICE_STATUS[s]" :value="s" />
+        <el-option v-for="opt in deviceStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
       <p class="hint" style="margin-top: 10px">状态变更会写入审计日志；报废后不可恢复。</p>
       <template #footer>

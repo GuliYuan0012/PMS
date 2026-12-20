@@ -135,7 +135,7 @@ onMounted(load)
       @page-change="onPageChange"
     >
       <template #type="{ row }">
-        <el-tag :type="typeTag[row.type] || 'info'" size="small">{{ TYPES[row.type] || row.type }}</el-tag>
+        <el-tag :type="typeTag[row.type] || 'info'" size="small">{{ TYPES[row.type] || '消息' }}</el-tag>
       </template>
       <template #title="{ row }">
         <el-link type="primary" :underline="false" @click="openDetail(row)">
@@ -159,8 +159,7 @@ onMounted(load)
       drawer-size="80%"
     >
       <p v-if="detail" class="meta">
-        {{ TYPES[detail.type] || detail.type }} · {{ detail.created_at }}
-        <span v-if="detail.biz_id"> · 关联业务 #{{ detail.biz_id }}</span>
+        {{ TYPES[detail.type] || '消息' }} · {{ detail.created_at }}
       </p>
       <div v-if="detail" class="content">{{ detail.content }}</div>
       <template #footer>

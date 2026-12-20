@@ -57,6 +57,12 @@ public class RepairOrderController {
         return ApiResponse.ok(service.reviewableOrders());
     }
 
+    @GetMapping("/reviewed")
+    @PreAuthorize("hasAuthority('review:create')")
+    public ApiResponse<List<RepairOrderResponse>> reviewed() {
+        return ApiResponse.ok(service.reviewedOrders());
+    }
+
     @GetMapping
     @PreAuthorize("hasAuthority('order:read')")
     public ApiResponse<PageResult<RepairOrderResponse>> list(

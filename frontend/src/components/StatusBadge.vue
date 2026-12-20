@@ -1,17 +1,28 @@
 <script setup>
 import { computed } from 'vue'
-import { statusInfo } from '@/config/statusPalette'
+import { statusInfo } from '@/config/statusMap'
+import { useAuthStore } from '@/stores/auth'
 
 /** 状态徽章：按照状态机色板渲染（module + status），颜色全部来自设计令牌 */
 const props = defineProps({
   module: { type: String, required: true },
   status: { type: [String, Number], default: '' },
   label: { type: String, default: '' },
-  size: { type: String, default: 'md' }
+  size: { type: String, default: 'md' },
+  /** admin=管理端细状态；resident=住户端简化文案；缺省按当前登录角色自动判断 */
+  audience: { type: String, default: '' }
 })
 
-const info = computed(() => statusInfo(props.module, props.status))
+const auth = useAuthStore()
+const scene = computed(() => props.audience || (auth.role === 'RESIDENT' ? 'resident' : 'admin'))
+const info = computed(() => statusInfo(props.module, props.status, scene.value))
 const text = computed(() => props.label || info.value.label)
+// 仅管理端保留原始状态码 tooltip；住户端不展示英文码
+const tooltip = computed(() =>
+  scene.value === 'admin' && props.status !== '' && props.status !== null && props.status !== undefined
+    ? `状态码：${props.status}`
+    : ''
+)
 </script>
 
 <template>
@@ -19,6 +30,7 @@ const text = computed(() => props.label || info.value.label)
     class="pms-badge"
     :class="[`pms-badge--${info.tone}`, `pms-badge--${size}`]"
     :data-status="status"
+    :title="tooltip || undefined"
   >
     <span class="pms-badge__dot" aria-hidden="true" />
     {{ text }}

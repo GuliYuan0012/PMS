@@ -130,7 +130,7 @@ onMounted(load)
     <template #header-actions>
       <el-button type="primary" @click="openGenerate">批量出账</el-button>
     </template>
-    <template #channel="{ row }">{{ label(PAYMENT_CHANNEL, row.channel) }}</template>
+    <template #channel="{ row }"><span :title="row.channel">{{ label(PAYMENT_CHANNEL, row.channel) }}</span></template>
     <template #status="{ row }">
       <StatusBadge module="PAYMENT" :status="row.status" size="sm" />
     </template>

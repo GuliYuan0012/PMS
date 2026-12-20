@@ -1,7 +1,8 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listRepairOrders, reviewableOrders, createRepairOrder, cancelRepairOrder, createReview } from '@/api/repair'
+import { listRepairOrders, reviewableOrders, reviewedOrders, createRepairOrder, cancelRepairOrder, createReview } from '@/api/repair'
+import { orderDisplayStatus } from '@/config/statusMap'
 import { uploadAttachment } from '@/api/attachment'
 import { ORDER_CATEGORY, label } from '@/utils/labels'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
@@ -32,15 +33,28 @@ async function load() {
   try {
     const data = await listRepairOrders({ page: 1, pageSize: 50, sort: 'latest' })
     let reviewables = []
+    let reviewed = []
     try {
       reviewables = await reviewableOrders()
     } catch {
       reviewables = []
     }
+    try {
+      reviewed = await reviewedOrders()
+    } catch {
+      reviewed = []
+    }
     const activeList = data.list || []
     const activeIds = new Set(activeList.map((o) => o.id))
-    // 在办工单 + 已完成待评价工单（后端待评价列表）合并展示
-    list.value = [...(reviewables || []).filter((o) => !activeIds.has(o.id)), ...activeList]
+    const reviewableIds = new Set((reviewables || []).map((o) => o.id))
+    // 在办工单 + 已完成待评价 + 已完成已评价（后端 reviewed 列表）合并展示，状态由集中映射派生「已评价」
+    list.value = [
+      ...activeList,
+      ...(reviewables || []).filter((o) => !activeIds.has(o.id)),
+      ...(reviewed || [])
+        .filter((o) => !activeIds.has(o.id) && !reviewableIds.has(o.id))
+        .map((o) => ({ ...o, reviewed: true }))
+    ]
   } finally {
     loading.value = false
   }
@@ -157,7 +171,7 @@ onMounted(load)
     >
       <template #category="{ row }">{{ label(ORDER_CATEGORY, row.category) }}</template>
       <template #status="{ row }">
-        <StatusBadge module="REPAIR_ORDER" :status="row.status" size="sm" />
+        <StatusBadge module="REPAIR_ORDER" :status="orderDisplayStatus(row)" size="sm" />
       </template>
       <template #level="{ row }">
         <el-tag v-if="row.sellerLevel" effect="dark" round size="small">{{ row.sellerLevel }}</el-tag>
@@ -165,8 +179,8 @@ onMounted(load)
       </template>
       <template #actions="{ row }">
         <el-button v-if="row.status === 'PENDING'" type="danger" link @click="cancel(row)">撤销</el-button>
-        <el-button v-if="row.status === 'COMPLETED'" type="primary" link @click="openReview(row)">评价</el-button>
-        <span v-if="row.status !== 'PENDING' && row.status !== 'COMPLETED'" class="muted">—</span>
+        <el-button v-if="row.status === 'COMPLETED' && !row.reviewed" type="primary" link @click="openReview(row)">评价</el-button>
+        <span v-if="row.status !== 'PENDING' && !(row.status === 'COMPLETED' && !row.reviewed)" class="muted">—</span>
       </template>
     </ResponsiveTable>
 

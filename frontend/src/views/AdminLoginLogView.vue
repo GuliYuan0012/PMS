@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 import { listLoginLogs, downloadLoginLogs } from '@/api/loginlog'
 import ListPage from '@/components/ListPage.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import { formatDateTime } from '@/utils/format'
 
@@ -108,8 +109,7 @@ onMounted(load)
   >
     <template #filters>
       <el-select v-model="filter.result" placeholder="全部结果" clearable>
-        <el-option label="成功" value="SUCCESS" />
-        <el-option label="失败" value="FAIL" />
+          <el-option v-for="opt in statusOptions('LOGIN_RESULT')" :key="opt.value" :label="opt.label" :value="opt.value" />
         <el-option label="锁定" value="LOCKED" />
       </el-select>
       <el-input v-model="filter.phone" placeholder="手机号" clearable @keyup.enter="search" />

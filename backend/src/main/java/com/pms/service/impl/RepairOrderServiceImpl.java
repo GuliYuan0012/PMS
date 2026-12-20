@@ -235,6 +235,25 @@ public class RepairOrderServiceImpl implements RepairOrderService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<RepairOrderResponse> reviewedOrders() {
+        Long userId = ownershipChecker.currentUserId();
+        List<RepairOrder> all = orderRepository.searchAllByCreator(
+                userId, List.of(OrderStatusMachine.COMPLETED), null, null);
+        Set<Long> reviewed = new HashSet<>(jdbc.queryForList(
+                "select order_id from repair_review where reviewer_id = ?", Long.class, userId));
+        Map<Long, String> levels = sellerLevels(all);
+        Map<Long, Long> fees = materialFees(all);
+        return all.stream()
+                .filter(o -> reviewed.contains(o.getId()))
+                .sorted(Comparator.comparing(RepairOrder::getCreatedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(50)
+                .map(o -> toResponse(o, levels.get(o.getAssigneeId()), fees.getOrDefault(o.getId(), 0L)))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public PageResult<RepairOrderResponse> adminList(int page, int pageSize, String status, String category, String keyword) {
         String target = (status == null || status.isBlank()) ? OrderStatusMachine.PENDING : status;
         var result = orderRepository.search(List.of(target), blankToNull(category),

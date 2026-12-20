@@ -8,6 +8,7 @@ import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import ResponsiveBatchActions from '@/components/ResponsiveBatchActions.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 
 const loading = ref(false)
 const list = ref([])
@@ -25,6 +26,7 @@ const columns = [
   { prop: 'houseId', label: '房屋', width: 90, priority: 'medium' },
   { prop: 'category', label: '类别', width: 110, priority: 'high', slot: 'category' },
   { prop: 'description', label: '描述', minWidth: 200, priority: 'high' },
+  { prop: 'status', label: '状态', width: 110, priority: 'high', slot: 'status' },
   { prop: 'urgency', label: '紧急度', width: 110, priority: 'high', slot: 'urgency' },
   { prop: 'createdAt', label: '提交时间', width: 180, priority: 'high', formatter: (row) => formatDateTime(row.createdAt) }
 ]
@@ -225,6 +227,9 @@ onMounted(load)
       />
     </template>
     <template #category="{ row }">{{ label(ORDER_CATEGORY, row.category) }}</template>
+    <template #status="{ row }">
+      <StatusBadge module="REPAIR_ORDER" :status="row.status" size="sm" />
+    </template>
     <template #urgency="{ row }">
       <el-tag
         :type="row.urgency === 'EMERGENCY' ? 'danger' : row.urgency === 'URGENT' ? 'warning' : 'info'"

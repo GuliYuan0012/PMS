@@ -15,6 +15,7 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 
 const ROOM_TYPE = { RESIDENTIAL: '住宅', SHOP: '商铺', PARKING: '车位' }
 
@@ -630,9 +631,7 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item label="状态">
           <el-select v-model="roomForm.status" style="width: 100%">
-            <el-option label="空置" value="VACANT" />
-            <el-option label="已入住" value="OCCUPIED" />
-            <el-option label="已售未入住" value="SOLD_UNOCCUPIED" />
+            <el-option v-for="opt in statusOptions('ROOM').filter((o) => o.value !== 'NORMAL')" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
       </el-form>

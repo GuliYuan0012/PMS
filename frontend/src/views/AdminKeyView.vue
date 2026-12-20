@@ -2,12 +2,14 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 import {
   listKeyRecords, overdueKeyRecords, registerKey, updateKey, deleteKey, borrowKey, returnKey
 } from '@/api/key'
 
 const TYPES = { DOOR: '入户', UNIT: '单元门', MAILBOX: '信箱' }
-const STATUS = { IN_STOCK: '在库', LENT: '借出中' }
+const keyStatusOptions = statusOptions('KEY_RECORD')
 
 const loading = ref(false)
 const list = ref([])
@@ -203,8 +205,7 @@ onMounted(async () => {
 
     <div class="toolbar">
       <el-select v-model="filter.status" placeholder="全部状态" clearable style="width: 130px" @change="page = 1; load()">
-        <el-option label="在库" value="IN_STOCK" />
-        <el-option label="借出中" value="LENT" />
+        <el-option v-for="opt in keyStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
       <el-input v-model="filter.keyword" placeholder="保管人/借出人/楼栋/房号" clearable style="width: 210px" @keyup.enter="page = 1; load()" />
       <el-button type="primary" @click="page = 1; load()">查询</el-button>
@@ -241,9 +242,8 @@ onMounted(async () => {
       <el-table-column prop="returned_at" label="归还时间" width="165" />
       <el-table-column label="状态" width="90">
         <template #default="{ row }">
-          <el-tag :type="isOverdue(row) ? 'danger' : row.status === 'LENT' ? 'warning' : 'success'" size="small">
-            {{ isOverdue(row) ? '已逾期' : STATUS[row.status] }}
-          </el-tag>
+          <el-tag v-if="isOverdue(row)" type="danger" size="small">已逾期</el-tag>
+          <StatusBadge v-else module="KEY_RECORD" :status="row.status" size="sm" />
         </template>
       </el-table-column>
       <el-table-column label="操作" width="200" fixed="right">

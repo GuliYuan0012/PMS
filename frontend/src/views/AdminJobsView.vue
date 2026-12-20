@@ -2,9 +2,8 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listJobs, getJobRuns, triggerJob } from '@/api/jobs'
+import StatusBadge from '@/components/StatusBadge.vue'
 
-const STATUS = { SUCCESS: '成功', FAILED: '失败', SKIPPED: '跳过' }
-const statusType = { SUCCESS: 'success', FAILED: 'danger', SKIPPED: 'warning' }
 const TRIGGER = { CRON: '自动', MANUAL: '手动' }
 
 const loading = ref(false)
@@ -95,9 +94,7 @@ onMounted(load)
       <el-table-column prop="last_run_at" label="上次执行" width="170" />
       <el-table-column label="上次结果" width="90">
         <template #default="{ row }">
-          <el-tag v-if="row.last_status" :type="statusType[row.last_status] || 'info'" size="small">
-            {{ STATUS[row.last_status] || row.last_status }}
-          </el-tag>
+          <StatusBadge v-if="row.last_status" module="JOB" :status="row.last_status" size="sm" />
           <span v-else class="muted">—</span>
         </template>
       </el-table-column>
@@ -128,7 +125,7 @@ onMounted(load)
         <el-table-column prop="operator_id" label="操作人" width="80" />
         <el-table-column label="结果" width="80">
           <template #default="{ row }">
-            <el-tag :type="statusType[row.status] || 'info'" size="small">{{ STATUS[row.status] || row.status }}</el-tag>
+            <StatusBadge module="JOB" :status="row.status" size="sm" />
           </template>
         </el-table-column>
         <el-table-column label="耗时" width="90">

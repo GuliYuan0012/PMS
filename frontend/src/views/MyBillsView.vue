@@ -4,10 +4,12 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { myBills, payBill } from '@/api/bill'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { statusLabel, statusOptions } from '@/config/statusMap'
 
 const loading = ref(false)
 const list = ref([])
 const filter = ref('')
+const billFilters = statusOptions('BILL', 'resident', ['PENDING', 'PARTIAL', 'PAID', 'OVERDUE'])
 
 const columns = [
   { prop: 'period', label: '账期', width: 110, priority: 'high' },
@@ -54,9 +56,7 @@ onMounted(load)
     <div class="toolbar">
       <el-radio-group v-model="filter">
         <el-radio-button label="">全部</el-radio-button>
-        <el-radio-button label="PENDING">待缴费</el-radio-button>
-        <el-radio-button label="PAID">已缴清</el-radio-button>
-        <el-radio-button label="OVERDUE">已逾期</el-radio-button>
+        <el-radio-button v-for="opt in billFilters" :key="opt.value" :label="opt.value">{{ opt.label }}</el-radio-button>
       </el-radio-group>
       <el-button @click="load">刷新</el-button>
     </div>
@@ -80,7 +80,7 @@ onMounted(load)
           size="small"
           @click="pay(row)"
         >去缴费</el-button>
-        <span v-else class="done">已完成</span>
+        <span v-else class="done">{{ statusLabel('BILL', row.status, 'resident') }}</span>
       </template>
     </ResponsiveTable>
   </div>

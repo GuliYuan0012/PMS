@@ -2,13 +2,14 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 import {
   adminNotices, createNotice, updateNotice, publishNotice,
   revokeNotice, deleteNotice, noticeReads
 } from '@/api/notice'
 
-const NOTICE_STATUS = { DRAFT: '草稿', PUBLISHED: '已发布', REVOKED: '已撤回' }
-const statusType = { DRAFT: 'info', PUBLISHED: 'success', REVOKED: 'warning' }
+const noticeStatusOptions = statusOptions('NOTICE')
 
 const loading = ref(false)
 const list = ref([])
@@ -176,9 +177,7 @@ onMounted(async () => {
     <div class="toolbar">
       <el-input v-model="filter.keyword" placeholder="搜索标题/内容" clearable style="width: 220px" @keyup.enter="page = 1; load()" />
       <el-select v-model="filter.status" placeholder="全部状态" clearable style="width: 140px">
-        <el-option label="草稿" value="DRAFT" />
-        <el-option label="已发布" value="PUBLISHED" />
-        <el-option label="已撤回" value="REVOKED" />
+        <el-option v-for="opt in noticeStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
       <el-button type="primary" @click="page = 1; load()">查询</el-button>
       <el-button @click="filter.status = ''; filter.keyword = ''; page = 1; load()">重置</el-button>
@@ -193,7 +192,7 @@ onMounted(async () => {
       </el-table-column>
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'">{{ NOTICE_STATUS[row.status] || row.status }}</el-tag>
+            <StatusBadge module="NOTICE" :status="row.status" size="sm" />
         </template>
       </el-table-column>
       <el-table-column prop="publisher_name" label="发布人" width="110" />

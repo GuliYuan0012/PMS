@@ -5,6 +5,7 @@ import request from '@/api/request'
 import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 
 const loading = ref(false)
 const list = ref([])
@@ -171,8 +172,7 @@ onMounted(load)
     <template #filters>
       <el-input v-model="query.keyword" placeholder="按小区名称搜索" clearable @keyup.enter="search" />
       <el-select v-model="query.status" placeholder="全部状态" clearable>
-        <el-option label="启用" value="ENABLED" />
-        <el-option label="停用" value="DISABLED" />
+        <el-option v-for="opt in statusOptions('PROJECT')" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
     </template>
     <template #status="{ row }">
@@ -211,8 +211,7 @@ onMounted(load)
       </el-form-item>
       <el-form-item label="状态">
         <el-radio-group v-model="form.status">
-          <el-radio value="ENABLED">启用</el-radio>
-          <el-radio value="DISABLED">停用</el-radio>
+          <el-radio v-for="opt in statusOptions('PROJECT')" :key="opt.value" :value="opt.value">{{ opt.label }}</el-radio>
         </el-radio-group>
       </el-form-item>
     </el-form>

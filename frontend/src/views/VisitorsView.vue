@@ -7,6 +7,7 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 
 const loading = ref(false)
 const list = ref([])
@@ -140,11 +141,7 @@ onMounted(async () => {
 
     <div class="toolbar">
       <el-select v-model="statusFilter" placeholder="全部状态" clearable class="status-select" @change="onFilterChange">
-        <el-option label="待审核" value="REGISTERED" />
-        <el-option label="已通过" value="APPROVED" />
-        <el-option label="已到访" value="ENTERED" />
-        <el-option label="已过期" value="EXPIRED" />
-        <el-option label="已拒绝" value="REJECTED" />
+        <el-option v-for="opt in statusOptions('VISITOR', 'resident')" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
       <el-button @click="load">刷新</el-button>
       <el-button type="primary" class="create-btn" @click="openCreate">新增预约</el-button>

@@ -5,6 +5,7 @@ import request from '@/api/request'
 import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 import { formatDateTime } from '@/utils/format'
 
 const loading = ref(false)
@@ -133,9 +134,7 @@ onMounted(load)
         <el-option label="系统管理员" value="ADMIN" />
       </el-select>
       <el-select v-model="query.status" placeholder="全部状态" clearable>
-        <el-option label="正常" value="ACTIVE" />
-        <el-option label="已禁用" value="DISABLED" />
-        <el-option label="已锁定" value="LOCKED" />
+          <el-option v-for="opt in statusOptions('USER')" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
     </template>
     <template #role="{ row }">{{ typeText[row.userType] || row.userType }}</template>

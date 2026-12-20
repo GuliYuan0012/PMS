@@ -2,17 +2,14 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 import {
   listRenovations, createRenovation, updateRenovation, deleteRenovation,
   reviewRenovation, patrolRenovation, renovationPatrols, acceptRenovation, violationRenovation
 } from '@/api/renovation'
 
-const STATUS = {
-  REGISTERED: '备案', CONSTRUCTION: '施工中', ACCEPTED: '已验收', VIOLATION: '违规', REJECTED: '已驳回'
-}
-const statusType = {
-  REGISTERED: 'info', CONSTRUCTION: 'warning', ACCEPTED: 'success', VIOLATION: 'danger', REJECTED: 'info'
-}
+const renovationStatusOptions = statusOptions('RENOVATION')
 
 const loading = ref(false)
 const list = ref([])
@@ -248,7 +245,7 @@ onMounted(async () => {
 
     <div class="toolbar">
       <el-select v-model="filter.status" placeholder="全部状态" clearable style="width: 130px" @change="page = 1; load()">
-        <el-option v-for="(label, key) in STATUS" :key="key" :label="label" :value="key" />
+        <el-option v-for="opt in renovationStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
       <el-input v-model="filter.keyword" placeholder="业主/装修公司/楼栋/房号" clearable style="width: 220px" @keyup.enter="page = 1; load()" />
       <el-button type="primary" @click="page = 1; load()">查询</el-button>
@@ -272,7 +269,7 @@ onMounted(async () => {
       </el-table-column>
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'" size="small">{{ STATUS[row.status] || row.status }}</el-tag>
+            <StatusBadge module="RENOVATION" :status="row.status" size="sm" />
         </template>
       </el-table-column>
       <el-table-column label="关联" width="150">

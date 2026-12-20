@@ -9,10 +9,10 @@ import {
 import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 import { formatDate, formatMoney } from '@/utils/format'
 
-const STATUS = { ACTIVE: '生效中', EXPIRED: '已到期', TERMINATED: '已终止' }
-const statusType = { ACTIVE: 'success', EXPIRED: 'warning', TERMINATED: 'info' }
+const leaseStatusOptions = statusOptions('LEASE_CONTRACT')
 const CYCLE = { MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' }
 
 const loading = ref(false)
@@ -326,9 +326,7 @@ onMounted(async () => {
       </template>
       <template #filters>
         <el-select v-model="filter.status" placeholder="全部状态" clearable>
-          <el-option label="生效中" value="ACTIVE" />
-          <el-option label="已到期" value="EXPIRED" />
-          <el-option label="已终止" value="TERMINATED" />
+          <el-option v-for="opt in leaseStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
         </el-select>
         <el-input v-model="filter.keyword" placeholder="出租人/承租人/手机号/房号" clearable @keyup.enter="search" />
       </template>

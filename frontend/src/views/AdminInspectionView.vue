@@ -2,16 +2,17 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request, { TOKEN_KEY } from '@/api/request'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 import {
   listPlans, createPlan, updatePlan, changePlanStatus, deletePlan,
   generatePlanTasks, generateAllTasks, listTasks, listRecords, submitRecord
 } from '@/api/inspection'
 
 const PLAN_TYPES = { DAILY: '日检', WEEKLY: '周检', MONTHLY: '月检', YEARLY: '年检' }
-const PLAN_STATUS = { ACTIVE: '启用', PAUSED: '暂停' }
-const TASK_STATUS = { PENDING: '待巡检', IN_PROGRESS: '巡检中', COMPLETED: '已完成', CANCELED: '已取消' }
-const taskStatusType = { PENDING: 'info', IN_PROGRESS: 'warning', COMPLETED: 'success', CANCELED: 'danger' }
-const RESULT = { NORMAL: '正常', ABNORMAL: '异常' }
+const planStatusOptions = statusOptions('INSPECTION_PLAN')
+const taskStatusOptions = statusOptions('INSPECTION_TASK')
+const resultOptions = statusOptions('INSPECTION_RESULT')
 
 const activeTab = ref('plans')
 
@@ -341,7 +342,7 @@ onMounted(async () => {
             <el-option v-for="(label, key) in PLAN_TYPES" :key="key" :label="label" :value="key" />
           </el-select>
           <el-select v-model="planFilter.status" placeholder="全部状态" clearable style="width: 120px">
-            <el-option v-for="(label, key) in PLAN_STATUS" :key="key" :label="label" :value="key" />
+            <el-option v-for="opt in planStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
           <el-input v-model="planFilter.keyword" placeholder="名称/负责人/区域" clearable style="width: 190px" @keyup.enter="planPage = 1; loadPlans()" />
           <el-button type="primary" @click="planPage = 1; loadPlans()">查询</el-button>
@@ -365,7 +366,7 @@ onMounted(async () => {
           <el-table-column prop="cron_expr" label="cron" width="130" show-overflow-tooltip />
           <el-table-column label="状态" width="80">
             <template #default="{ row }">
-              <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ PLAN_STATUS[row.status] }}</el-tag>
+              <StatusBadge module="INSPECTION_PLAN" :status="row.status" size="sm" />
             </template>
           </el-table-column>
           <el-table-column label="操作" width="230" fixed="right">
@@ -393,10 +394,7 @@ onMounted(async () => {
       <el-tab-pane label="待巡检任务" name="tasks">
         <div class="toolbar">
           <el-select v-model="taskStatusFilter" placeholder="全部状态" clearable style="width: 140px" @change="taskPage = 1; loadTasks()">
-            <el-option label="待巡检" value="PENDING" />
-            <el-option label="巡检中" value="IN_PROGRESS" />
-            <el-option label="已完成" value="COMPLETED" />
-            <el-option label="已取消" value="CANCELED" />
+            <el-option v-for="opt in taskStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
           <el-button @click="loadTasks">刷新</el-button>
           <el-button type="primary" plain style="margin-left: auto" @click="generateAll">立即生成全部计划任务</el-button>
@@ -418,7 +416,7 @@ onMounted(async () => {
           <el-table-column prop="planned_at" label="计划时间" width="170" />
           <el-table-column label="状态" width="90">
             <template #default="{ row }">
-              <el-tag :type="taskStatusType[row.status] || 'info'" size="small">{{ TASK_STATUS[row.status] || row.status }}</el-tag>
+              <StatusBadge module="INSPECTION_TASK" :status="row.status" size="sm" />
             </template>
           </el-table-column>
           <el-table-column prop="inspector_name" label="巡检人" width="90" />
@@ -448,8 +446,7 @@ onMounted(async () => {
       <el-tab-pane label="巡检记录" name="records">
         <div class="toolbar">
           <el-select v-model="recordFilter.result" placeholder="全部结果" clearable style="width: 130px" @change="recordPage = 1; loadRecords()">
-            <el-option label="正常" value="NORMAL" />
-            <el-option label="异常" value="ABNORMAL" />
+            <el-option v-for="opt in resultOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
           <el-button @click="loadRecords">刷新</el-button>
         </div>
@@ -461,7 +458,7 @@ onMounted(async () => {
           <el-table-column prop="inspected_at" label="巡检时间" width="170" />
           <el-table-column label="结果" width="80">
             <template #default="{ row }">
-              <el-tag :type="row.result === 'NORMAL' ? 'success' : 'danger'" size="small">{{ RESULT[row.result] }}</el-tag>
+              <StatusBadge module="INSPECTION_RESULT" :status="row.result" size="sm" />
             </template>
           </el-table-column>
           <el-table-column prop="abnormal_desc" label="异常描述" min-width="160" show-overflow-tooltip />
@@ -536,8 +533,7 @@ onMounted(async () => {
         </el-form-item>
         <el-form-item v-if="editingPlanId" label="状态">
           <el-select v-model="planForm.status" style="width: 100%">
-            <el-option label="启用" value="ACTIVE" />
-            <el-option label="暂停" value="PAUSED" />
+              <el-option v-for="opt in planStatusOptions" :key="opt.value" :label="opt.label" :value="opt.value" />
           </el-select>
         </el-form-item>
       </el-form>

@@ -3,9 +3,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/api/request'
 import { applyInvoice, myInvoices } from '@/api/invoice'
+import StatusBadge from '@/components/StatusBadge.vue'
+import { statusLabel, statusOptions } from '@/config/statusMap'
 
-const STATUS = { PENDING: '待开票', ISSUED: '已开票', CANCELED: '已作废' }
-const statusType = { PENDING: 'info', ISSUED: 'success', CANCELED: 'danger' }
 const TYPE = { NORMAL: '普票', SPECIAL: '专票' }
 
 const loading = ref(false)
@@ -104,9 +104,7 @@ onMounted(load)
 
     <div class="toolbar">
       <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width: 130px" @change="page = 1; load()">
-        <el-option label="待开票" value="PENDING" />
-        <el-option label="已开票" value="ISSUED" />
-        <el-option label="已作废" value="CANCELED" />
+        <el-option v-for="opt in statusOptions('INVOICE', 'resident')" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
       <el-button @click="load">刷新</el-button>
       <el-button type="primary" style="margin-left: auto" @click="openApply">申请开票</el-button>
@@ -123,7 +121,7 @@ onMounted(load)
       </el-table-column>
       <el-table-column label="状态" width="90">
         <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'" size="small">{{ STATUS[row.status] || row.status }}</el-tag>
+          <StatusBadge module="INVOICE" :status="row.status" size="sm" />
         </template>
       </el-table-column>
       <el-table-column prop="invoice_no" label="发票号" width="150">
@@ -150,7 +148,7 @@ onMounted(load)
           <el-select v-model="form.paymentId" placeholder="选择已缴费成功的记录" style="width: 100%" @change="onPaymentChange">
             <el-option
               v-for="p in payments" :key="p.id"
-              :label="`缴费 #${p.id} · ¥${(p.amountFen / 100).toFixed(2)} · ${p.status}`"
+              :label="`缴费 #${p.id} · ¥${(p.amountFen / 100).toFixed(2)} · ${statusLabel('PAYMENT', p.status, 'resident')}`"
               :value="p.id"
             />
           </el-select>

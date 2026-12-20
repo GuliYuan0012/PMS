@@ -5,6 +5,7 @@ import { adminVisitors, approveVisitor, rejectVisitor, verifyVisitor } from '@/a
 import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import { statusOptions } from '@/config/statusMap'
 import { formatDateTime } from '@/utils/format'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 
@@ -160,11 +161,7 @@ onMounted(load)
     <template #filters>
       <el-input v-model="filter.keyword" placeholder="访客姓名 / 手机号 / 预约码" clearable @keyup.enter="search" />
       <el-select v-model="filter.status" placeholder="全部状态" clearable>
-        <el-option label="待审核" value="REGISTERED" />
-        <el-option label="已通过" value="APPROVED" />
-        <el-option label="已到访" value="ENTERED" />
-        <el-option label="已过期" value="EXPIRED" />
-        <el-option label="已拒绝" value="REJECTED" />
+          <el-option v-for="opt in statusOptions('VISITOR')" :key="opt.value" :label="opt.label" :value="opt.value" />
       </el-select>
     </template>
     <template #house="{ row }">{{ row.building_no }} {{ row.room_no }}</template>

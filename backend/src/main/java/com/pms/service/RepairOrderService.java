@@ -36,4 +36,7 @@ public interface RepairOrderService {
 
     /** 当前用户已完成且未评价的工单（评价表单用）。 */
     java.util.List<com.pms.dto.response.RepairOrderResponse> reviewableOrders();
+
+    /** 当前用户已完成且已评价的工单（住户端「已评价」展示）。 */
+    java.util.List<com.pms.dto.response.RepairOrderResponse> reviewedOrders();
 }

@@ -24,3 +24,8 @@ export function createReview(orderId, payload) {
 export function reviewableOrders() {
   return request.get('/repair-orders/reviewable')
 }
+
+/** 当前用户已完成且已评价的工单（住户端已评价展示） */
+export function reviewedOrders() {
+  return request.get('/repair-orders/reviewed')
+}

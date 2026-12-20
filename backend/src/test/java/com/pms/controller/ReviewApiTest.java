@@ -80,6 +80,23 @@ class ReviewApiTest {
                 .andExpect(jsonPath("$.data.workerId").value(WORKER));
     }
 
+    @Test
+    @DisplayName("评价后：reviewed 列表包含该工单、reviewable 列表不再包含")
+    void reviewed_afterReview() throws Exception {
+        mockMvc.perform(post("/api/repair-orders/" + completedOrderId + "/reviews")
+                        .header("Authorization", residentA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("5", "评价后进入已评价")))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/repair-orders/reviewed").header("Authorization", residentA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data[?(@.id == " + completedOrderId + ")]").isNotEmpty());
+        mockMvc.perform(get("/api/repair-orders/reviewable").header("Authorization", residentA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.id == " + completedOrderId + ")]").isEmpty());
+    }
+
     // ---------- 参数错误 ----------
 
     @Test
