@@ -23,6 +23,7 @@ const menus = computed(() => {
   if (auth.role === 'RESIDENT') {
     return [
       { index: '/me/profile', label: '个人中心', icon: 'user' },
+      { index: '/home', label: '首页', icon: 'home' },
       { index: '/my/bills', label: '我的账单', icon: 'receipt' },
       { index: '/my/repairs', label: '我的报修', icon: 'wrench' },
       { index: '/orders', label: '工单列表', icon: 'wrench' },

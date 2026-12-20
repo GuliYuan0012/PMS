@@ -1,15 +1,13 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { myBills, payBill } from '@/api/bill'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { statusLabel, statusOptions } from '@/config/statusMap'
+import { isBillUnpaid, statusLabel } from '@/config/statusMap'
 
 const loading = ref(false)
 const list = ref([])
-const filter = ref('')
-const billFilters = statusOptions('BILL', 'resident', ['PENDING', 'PARTIAL', 'PAID', 'OVERDUE'])
 
 const columns = [
   { prop: 'period', label: '账期', width: 110, priority: 'high' },
@@ -20,13 +18,13 @@ const columns = [
 ]
 
 function payable(row) {
-  return ['PENDING', 'PARTIAL', 'OVERDUE'].includes(row.status)
+  return isBillUnpaid(row.status)
 }
 
 async function load() {
   loading.value = true
   try {
-    list.value = await myBills(filter.value || undefined)
+    list.value = await myBills()
   } finally {
     loading.value = false
   }
@@ -43,7 +41,6 @@ async function pay(row) {
   load()
 }
 
-watch(filter, load)
 onMounted(load)
 </script>
 
@@ -54,10 +51,6 @@ onMounted(load)
       <p class="page-subtitle">查看并缴纳本房屋的物业费</p>
     </div>
     <div class="toolbar">
-      <el-radio-group v-model="filter">
-        <el-radio-button label="">全部</el-radio-button>
-        <el-radio-button v-for="opt in billFilters" :key="opt.value" :label="opt.value">{{ opt.label }}</el-radio-button>
-      </el-radio-group>
       <el-button @click="load">刷新</el-button>
     </div>
 
@@ -106,12 +99,5 @@ onMounted(load)
 
 @media (max-width: 767.98px) {
   .page { max-width: none; }
-  .toolbar :deep(.el-radio-group) {
-    display: flex;
-    width: 100%;
-    overflow-x: auto;
-    padding-bottom: 2px;
-  }
-  .toolbar :deep(.el-radio-button) { flex: 0 0 auto; }
 }
 </style>

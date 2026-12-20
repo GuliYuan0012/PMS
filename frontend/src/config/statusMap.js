@@ -269,6 +269,13 @@ export function statusModuleOptions() {
  * 工单在住户端的展示态：已完成且已评价 → REVIEWED（已评价）。
  * 页面只传工单对象，不自行判断状态码。
  */
+const BILL_UNPAID_CODES = new Set(['PENDING', 'PARTIAL', 'OVERDUE'])
+
+/** 账单是否仍需缴费（与后端可缴费状态一致）。 */
+export function isBillUnpaid(status) {
+  return BILL_UNPAID_CODES.has(String(status || '').toUpperCase())
+}
+
 export function orderDisplayStatus(order) {
   if (!order) return ''
   const reviewed = order.reviewed === true || order._reviewed === true

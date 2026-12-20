@@ -4,7 +4,7 @@ import { ElMessage } from 'element-plus'
 import request from '@/api/request'
 import { applyInvoice, myInvoices } from '@/api/invoice'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { statusLabel, statusOptions } from '@/config/statusMap'
+import { statusLabel } from '@/config/statusMap'
 
 const TYPE = { NORMAL: '普票', SPECIAL: '专票' }
 
@@ -13,7 +13,6 @@ const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
-const statusFilter = ref('')
 
 const dialog = ref(false)
 const saving = ref(false)
@@ -31,8 +30,7 @@ async function load() {
   try {
     const data = await myInvoices({
       page: page.value,
-      pageSize: pageSize.value,
-      status: statusFilter.value || undefined
+      pageSize: pageSize.value
     })
     list.value = data.list || []
     total.value = data.total || 0
@@ -103,9 +101,6 @@ onMounted(load)
     </div>
 
     <div class="toolbar">
-      <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width: 130px" @change="page = 1; load()">
-        <el-option v-for="opt in statusOptions('INVOICE', 'resident')" :key="opt.value" :label="opt.label" :value="opt.value" />
-      </el-select>
       <el-button @click="load">刷新</el-button>
       <el-button type="primary" style="margin-left: auto" @click="openApply">申请开票</el-button>
     </div>

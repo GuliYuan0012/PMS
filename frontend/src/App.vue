@@ -24,9 +24,8 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
   if (!loggedIn) drawerOpen.value = false
 })
 
-const MOBILE_TAB_PATHS = ['/orders', '/my/bills', '/messages', '/me/profile']
 const showMobileTab = computed(() =>
-  auth.isLoggedIn && auth.role === 'RESIDENT' && isMobile.value && MOBILE_TAB_PATHS.includes(route.path))
+  auth.isLoggedIn && auth.role === 'RESIDENT' && isMobile.value)
 
 const readonlyMode = computed(() =>
   isMobileReadonlyRoute(route.path, auth.role, isMobile.value))

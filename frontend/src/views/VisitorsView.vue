@@ -7,14 +7,12 @@ import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
-import { statusOptions } from '@/config/statusMap'
 
 const loading = ref(false)
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
-const statusFilter = ref('')
 
 const houses = ref([])
 const dialog = ref(false)
@@ -47,8 +45,7 @@ async function load() {
   try {
     const data = await myVisitors({
       page: page.value,
-      pageSize: pageSize.value,
-      status: statusFilter.value || undefined
+      pageSize: pageSize.value
     })
     list.value = data.list || []
     total.value = data.total || 0
@@ -97,11 +94,6 @@ function save() {
   return runSave()
 }
 
-function onFilterChange() {
-  page.value = 1
-  load()
-}
-
 function onPageChange({ page: nextPage, pageSize: nextSize }) {
   page.value = nextPage
   if (nextSize && nextSize !== pageSize.value) {
@@ -140,9 +132,6 @@ onMounted(async () => {
     </div>
 
     <div class="toolbar">
-      <el-select v-model="statusFilter" placeholder="全部状态" clearable class="status-select" @change="onFilterChange">
-        <el-option v-for="opt in statusOptions('VISITOR', 'resident')" :key="opt.value" :label="opt.label" :value="opt.value" />
-      </el-select>
       <el-button @click="load">刷新</el-button>
       <el-button type="primary" class="create-btn" @click="openCreate">新增预约</el-button>
     </div>

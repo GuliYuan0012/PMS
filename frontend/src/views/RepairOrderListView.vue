@@ -9,8 +9,6 @@ const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(9)
-const sort = ref('comprehensive')
-const keyword = ref('')
 
 const levelType = {
   新手: 'info',
@@ -24,9 +22,7 @@ async function load() {
   try {
     const data = await listRepairOrders({
       page: page.value,
-      pageSize: pageSize.value,
-      sort: sort.value,
-      keyword: keyword.value || undefined
+      pageSize: pageSize.value
     })
     list.value = data.list
     total.value = data.total
@@ -35,7 +31,7 @@ async function load() {
   }
 }
 
-watch([sort, page], load)
+watch(page, load)
 onMounted(load)
 </script>
 
@@ -43,23 +39,8 @@ onMounted(load)
   <div class="page">
     <div class="page-head">
       <h2 class="page-title">工单列表</h2>
-      <p class="page-subtitle">综合排序综合卖家信用与最新进度</p>
+      <p class="page-subtitle">查看处理中的报修工单</p>
     </div>
-    <div class="toolbar">
-      <el-radio-group v-model="sort" size="default">
-        <el-radio-button label="comprehensive">综合排序</el-radio-button>
-        <el-radio-button label="latest">最新发布</el-radio-button>
-        <el-radio-button label="price_asc">费用从低到高</el-radio-button>
-      </el-radio-group>
-      <el-input
-        v-model="keyword"
-        placeholder="搜索描述"
-        clearable
-        class="search-input"
-        @keyup.enter="page = 1; load()"
-      />
-    </div>
-
     <el-skeleton v-if="loading" :rows="4" animated />
     <el-empty v-else-if="!list.length" description="暂无工单" />
     <div v-else class="grid">
@@ -99,15 +80,6 @@ onMounted(load)
   max-width: 980px;
   margin: 0 auto;
 }
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--pms-spacing-12);
-  flex-wrap: wrap;
-}
-.search-input {
-  width: 220px;
-}
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -137,14 +109,6 @@ onMounted(load)
 @media (max-width: 767.98px) {
   .page { max-width: none; }
   .grid { grid-template-columns: 1fr; gap: var(--pms-spacing-12); }
-  .search-input { width: 100%; }
-  .toolbar :deep(.el-radio-group) {
-    display: flex;
-    width: 100%;
-    overflow-x: auto;
-    padding-bottom: 2px;
-  }
-  .toolbar :deep(.el-radio-button) { flex: 0 0 auto; }
   .meta { justify-content: space-between; }
 }
 </style>

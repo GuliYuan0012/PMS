@@ -8,7 +8,6 @@ const list = ref([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
-const keyword = ref('')
 
 const detail = ref(null)
 const detailVisible = ref(false)
@@ -19,8 +18,7 @@ async function load() {
   try {
     const data = await myNotices({
       page: page.value,
-      pageSize: pageSize.value,
-      keyword: keyword.value || undefined
+      pageSize: pageSize.value
     })
     list.value = data.list || []
     total.value = data.total || 0
@@ -50,12 +48,6 @@ onMounted(load)
     <div class="page-head">
       <h2 class="page-title">公告通知</h2>
       <p class="page-subtitle">物业发布的停水停电、缴费、检修等通知</p>
-    </div>
-
-    <div class="toolbar">
-      <el-input v-model="keyword" placeholder="搜索标题或内容" clearable style="width: 240px" @keyup.enter="page = 1; load()" />
-      <el-button type="primary" @click="page = 1; load()">查询</el-button>
-      <el-button @click="keyword = ''; page = 1; load()">重置</el-button>
     </div>
 
     <el-table v-loading="loading" :data="list" stripe empty-text="暂无公告">

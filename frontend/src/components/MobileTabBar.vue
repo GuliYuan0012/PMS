@@ -3,23 +3,25 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 
-/** 住户移动端底部 tab 导航：工单列表 / 我的账单 / 消息中心 / 个人中心 */
+/** 住户移动端底部 tab：首页 / 报修 / 账单 / 我的（消息统一放首页/个人中心入口） */
 const router = useRouter()
 const route = useRoute()
 
 const tabs = [
-  { path: '/orders', label: '工单', icon: 'wrench' },
+  { path: '/home', label: '首页', icon: 'home' },
+  { path: '/my/repairs', label: '报修', icon: 'wrench' },
   { path: '/my/bills', label: '账单', icon: 'receipt' },
-  { path: '/messages', label: '消息', icon: 'bell' },
   { path: '/me/profile', label: '我的', icon: 'user' }
 ]
 
 const activePath = computed(() => {
-  if (route.path.startsWith('/orders')) return '/orders'
-  if (route.path.startsWith('/my/bills')) return '/my/bills'
-  if (route.path.startsWith('/messages')) return '/messages'
-  if (route.path.startsWith('/me/profile')) return '/me/profile'
-  return route.path
+  const path = route.path
+  if (path === '/home' || path.startsWith('/notices')) return '/home'
+  if (path.startsWith('/my/repairs') || path.startsWith('/orders')) return '/my/repairs'
+  if (path.startsWith('/my/bills') || path.startsWith('/invoices')) return '/my/bills'
+  if (path.startsWith('/me/profile') || path.startsWith('/messages')) return '/me/profile'
+  if (path.startsWith('/visitors')) return '/me/profile'
+  return path
 })
 </script>
 

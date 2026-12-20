@@ -12,7 +12,7 @@ const routes = [
       if (!auth.isLoggedIn) return '/login'
       if (auth.role === 'ADMIN') return '/admin/users'
       if (auth.role === 'STAFF') return '/admin/orders'
-      return '/orders'
+      return '/home'
     }
   },
   {
@@ -28,10 +28,16 @@ const routes = [
     meta: { title: '注册', guestOnly: true }
   },
   {
+    path: '/home',
+    name: 'resident-home',
+    component: () => import('@/views/ResidentHomeView.vue'),
+    meta: { title: '首页', requiresAuth: true, roles: ['RESIDENT'] }
+  },
+  {
     path: '/orders',
     name: 'orders',
     component: () => import('@/views/RepairOrderListView.vue'),
-    meta: { title: '工单列表', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
+    meta: { title: '工单列表', requiresAuth: true, roles: ['RESIDENT'] }
   },
   {
     // 旧的「我的信用」入口改为跳转个人中心，保持旧链接可用
@@ -47,7 +53,7 @@ const routes = [
     path: '/notices',
     name: 'notices',
     component: () => import('@/views/NoticesView.vue'),
-    meta: { title: '公告通知', requiresAuth: true, roles: ['RESIDENT', 'STAFF', 'ADMIN'] }
+    meta: { title: '公告通知', requiresAuth: true, roles: ['RESIDENT'] }
   },
   {
     path: '/admin/notices',
@@ -249,7 +255,12 @@ router.beforeEach((to) => {
     return { path: '/login', query: { redirect: to.fullPath } }
   }
 
-  // 角色限制
+  // 住户端不暴露任何管理端路由入口；直接访问管理端路径一律进入无权限页
+  if (auth.role === 'RESIDENT' && to.path.startsWith('/admin')) {
+    return { path: '/403' }
+  }
+
+  // 角色限制（路由级隐藏：admin 路由只允许 STAFF/ADMIN 等对应角色）
   if (to.meta.roles && !to.meta.roles.includes(auth.role)) {
     return { path: '/403' }
   }

@@ -1,9 +1,7 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import {
-  listNotifications, unreadNotificationCount, markNotificationRead, readAllNotifications
-} from '@/api/notification'
+import { listNotifications, unreadNotificationCount, markNotificationRead } from '@/api/notification'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 
@@ -16,7 +14,6 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const unreadCount = ref(0)
-const filter = reactive({ type: '', unreadOnly: false })
 
 const detail = ref(null)
 const detailVisible = ref(false)
@@ -33,9 +30,7 @@ async function load() {
   try {
     const data = await listNotifications({
       page: page.value,
-      pageSize: pageSize.value,
-      type: filter.type || undefined,
-      unreadOnly: filter.unreadOnly || undefined
+      pageSize: pageSize.value
     })
     list.value = data.list || []
     total.value = data.total || 0
@@ -79,21 +74,6 @@ async function markRead(row) {
   }
 }
 
-async function readAll() {
-  try {
-    const r = await readAllNotifications()
-    ElMessage.success(r.updated > 0 ? `已将 ${r.updated} 条消息标为已读` : '没有未读消息')
-    await load()
-  } catch {
-    // 拦截器已提示
-  }
-}
-
-function onFilterChange() {
-  page.value = 1
-  load()
-}
-
 function onPageChange({ page: nextPage, pageSize: nextSize }) {
   page.value = nextPage
   if (nextSize && nextSize !== pageSize.value) {
@@ -114,14 +94,9 @@ onMounted(load)
     </div>
 
     <div class="toolbar">
-      <el-select v-model="filter.type" placeholder="全部类型" clearable class="type-select" @change="onFilterChange">
-        <el-option v-for="(label, key) in TYPES" :key="key" :label="label" :value="key" />
-      </el-select>
-      <el-checkbox v-model="filter.unreadOnly" @change="onFilterChange">只看未读</el-checkbox>
       <el-button @click="load">刷新</el-button>
       <div class="grow" />
       <el-tag type="danger" effect="plain">未读 {{ unreadCount }}</el-tag>
-      <el-button type="primary" :disabled="unreadCount === 0" @click="readAll">全部标为已读</el-button>
     </div>
 
     <ResponsiveTable

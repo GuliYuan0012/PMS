@@ -1,5 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listRepairOrders, reviewableOrders, reviewedOrders, createRepairOrder, cancelRepairOrder, createReview } from '@/api/repair'
 import { orderDisplayStatus } from '@/config/statusMap'
@@ -11,6 +12,7 @@ import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 
+const route = useRoute()
 const loading = ref(false)
 const list = ref([])
 const dialog = ref(false)
@@ -147,7 +149,10 @@ async function cancel(row) {
   load()
 }
 
-onMounted(load)
+onMounted(async () => {
+  await load()
+  if (route.query.new === '1') openCreate()
+})
 </script>
 
 <template>
