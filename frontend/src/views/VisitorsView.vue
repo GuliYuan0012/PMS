@@ -2,15 +2,11 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { myHouses, myVisitors, registerVisitor, cancelVisitor } from '@/api/visitor'
-
-const VISIT_STATUS = {
-  REGISTERED: '待审核', APPROVED: '已通过', ENTERED: '已到访',
-  LEFT: '已离开', EXPIRED: '已过期', REJECTED: '已拒绝'
-}
-const statusType = {
-  REGISTERED: 'info', APPROVED: 'success', ENTERED: 'success',
-  LEFT: '', EXPIRED: 'warning', REJECTED: 'danger'
-}
+import { useSubmitGuard } from '@/composables/useSubmitGuard'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
+import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 
 const loading = ref(false)
 const list = ref([])
@@ -21,11 +17,20 @@ const statusFilter = ref('')
 
 const houses = ref([])
 const dialog = ref(false)
-const saving = ref(false)
 const form = reactive({ houseId: null, visitorName: '', visitorPhone: '', visitAt: '' })
 const visitAtOptions = {
   disabledDate: (d) => d.getTime() < Date.now() - 86400000
 }
+const minVisitDate = new Date(Date.now() - 86400000)
+
+const columns = [
+  { prop: 'visitor_name', label: '访客', width: 100, priority: 'high' },
+  { prop: 'visitor_phone', label: '手机号', width: 120, priority: 'high' },
+  { prop: 'house', label: '被访房屋', width: 140, priority: 'medium', slot: 'house' },
+  { prop: 'visit_at', label: '来访时间', width: 165, priority: 'high' },
+  { prop: 'pass_code', label: '预约码', width: 100, priority: 'high', slot: 'pass' },
+  { prop: 'status', label: '状态', width: 100, priority: 'high', slot: 'status' }
+]
 
 async function loadHouses() {
   try {
@@ -63,7 +68,7 @@ function houseLabel(h) {
   return `${h.building_no || ''} ${h.unit_no || ''} 单元 ${h.room_no || ''}`.replace(/\s+/g, ' ').trim()
 }
 
-async function save() {
+const { submitting: saving, run: runSave } = useSubmitGuard(async () => {
   if (!form.houseId) {
     ElMessage.warning('请先选择被访房屋（若您名下暂无房屋，请先联系物业绑定）')
     return
@@ -76,20 +81,33 @@ async function save() {
     ElMessage.warning('请选择来访时间')
     return
   }
-  saving.value = true
-  try {
-    const r = await registerVisitor({
-      houseId: Number(form.houseId),
-      visitorName: form.visitorName,
-      visitorPhone: form.visitorPhone,
-      visitAt: form.visitAt
-    })
-    ElMessage.success(`预约成功，预约码：${r.pass_code}`)
-    dialog.value = false
-    await load()
-  } finally {
-    saving.value = false
+  const r = await registerVisitor({
+    houseId: Number(form.houseId),
+    visitorName: form.visitorName,
+    visitorPhone: form.visitorPhone,
+    visitAt: form.visitAt
+  })
+  ElMessage.success(`预约成功，预约码：${r.pass_code}`)
+  dialog.value = false
+  await load()
+})
+
+function save() {
+  return runSave()
+}
+
+function onFilterChange() {
+  page.value = 1
+  load()
+}
+
+function onPageChange({ page: nextPage, pageSize: nextSize }) {
+  page.value = nextPage
+  if (nextSize && nextSize !== pageSize.value) {
+    pageSize.value = nextSize
+    page.value = 1
   }
+  load()
 }
 
 async function cancel(row) {
@@ -121,7 +139,7 @@ onMounted(async () => {
     </div>
 
     <div class="toolbar">
-      <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width: 150px" @change="page = 1; load()">
+      <el-select v-model="statusFilter" placeholder="全部状态" clearable class="status-select" @change="onFilterChange">
         <el-option label="待审核" value="REGISTERED" />
         <el-option label="已通过" value="APPROVED" />
         <el-option label="已到访" value="ENTERED" />
@@ -129,62 +147,53 @@ onMounted(async () => {
         <el-option label="已拒绝" value="REJECTED" />
       </el-select>
       <el-button @click="load">刷新</el-button>
-      <el-button type="primary" style="margin-left: auto" @click="openCreate">新增预约</el-button>
+      <el-button type="primary" class="create-btn" @click="openCreate">新增预约</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无访客预约">
-      <el-table-column prop="visitor_name" label="访客" width="110" />
-      <el-table-column prop="visitor_phone" label="手机号" width="130" />
-      <el-table-column label="被访房屋" width="150">
-        <template #default="{ row }">{{ row.building_no }} {{ row.room_no }}</template>
-      </el-table-column>
-      <el-table-column prop="visit_at" label="来访时间" width="170" />
-      <el-table-column label="预约码" width="110">
-        <template #default="{ row }"><b>{{ row.pass_code }}</b></template>
-      </el-table-column>
-      <el-table-column label="状态" width="100">
-        <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'">{{ VISIT_STATUS[row.status] || row.status }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="110">
-        <template #default="{ row }">
-          <el-button v-if="row.status === 'REGISTERED'" type="danger" link @click="cancel(row)">取消预约</el-button>
-          <span v-else class="muted">—</span>
-        </template>
-      </el-table-column>
-    </el-table>
+    <ResponsiveTable
+      :columns="columns"
+      :data="list"
+      :loading="loading"
+      row-key="id"
+      empty-text="暂无访客预约"
+      :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
+      :hide-on-single-page="true"
+      :actions-width="110"
+      @page-change="onPageChange"
+    >
+      <template #house="{ row }">{{ row.building_no }} {{ row.room_no }}</template>
+      <template #pass="{ row }"><b>{{ row.pass_code }}</b></template>
+      <template #status="{ row }">
+        <StatusBadge module="VISITOR" :status="row.status" size="sm" />
+      </template>
+      <template #actions="{ row }">
+        <el-button v-if="row.status === 'REGISTERED'" type="danger" link @click="cancel(row)">取消预约</el-button>
+        <span v-else class="muted">—</span>
+      </template>
+    </ResponsiveTable>
 
-    <el-pagination
-      v-if="total > pageSize"
-      v-model:current-page="page"
-      :page-size="pageSize"
-      :total="total"
-      layout="total, prev, pager, next"
-      @current-change="load"
-    />
-
-    <el-dialog v-model="dialog" title="新增访客预约" width="480px">
-      <el-form label-width="96px">
+    <!-- 新增访客预约：手机底部抽屉 / PC 居中弹窗；移动端原生日期选择 -->
+    <ResponsiveSheet v-model="dialog" title="新增访客预约" width="480px" drawer-size="86%">
+      <el-form label-position="top" class="full-form">
         <el-form-item label="被访房屋" required>
           <el-select v-model="form.houseId" placeholder="选择房屋" style="width: 100%">
             <el-option v-for="h in houses" :key="h.id" :label="houseLabel(h)" :value="h.id" />
           </el-select>
         </el-form-item>
         <el-form-item label="访客姓名" required>
-          <el-input v-model="form.visitorName" maxlength="50" />
+          <el-input v-model="form.visitorName" maxlength="50" placeholder="访客姓名" />
         </el-form-item>
         <el-form-item label="访客手机" required>
-          <el-input v-model="form.visitorPhone" maxlength="11" placeholder="11 位手机号" />
+          <el-input v-model="form.visitorPhone" maxlength="11" inputmode="numeric" placeholder="11 位手机号" />
         </el-form-item>
         <el-form-item label="来访时间" required>
-          <el-date-picker
+          <ResponsiveDatePicker
             v-model="form.visitAt"
             type="datetime"
             value-format="YYYY-MM-DDTHH:mm:ss"
             placeholder="选择来访时间"
-            style="width: 100%"
             :disabled-date="visitAtOptions.disabledDate"
+            :min-date="minVisitDate"
           />
         </el-form-item>
       </el-form>
@@ -192,12 +201,36 @@ onMounted(async () => {
         <el-button @click="dialog = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="save">提交预约</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveSheet>
   </div>
 </template>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.muted { color: #c0c4cc; }
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pms-spacing-16);
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+.toolbar { display: flex; gap: var(--pms-spacing-8); flex-wrap: wrap; align-items: center; }
+.status-select { width: 150px; }
+.create-btn { margin-left: auto; }
+.muted { color: var(--pms-color-text-placeholder); }
+.full-form :deep(.el-form-item) { margin-bottom: var(--pms-spacing-16); }
+.full-form :deep(.el-form-item__label) {
+  font-size: var(--pms-font-size-14);
+  color: var(--pms-color-text-secondary);
+  font-weight: var(--pms-font-weight-medium);
+}
+.full-form :deep(.el-input),
+.full-form :deep(.el-textarea),
+.full-form :deep(.el-select) { width: 100%; }
+
+@media (max-width: 767.98px) {
+  .page { max-width: none; }
+  .status-select { flex: 1 1 130px; width: auto; }
+  .create-btn { margin-left: 0; flex: 1 1 100%; }
+}
 </style>

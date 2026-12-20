@@ -28,9 +28,11 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -210,6 +212,25 @@ public class RepairOrderServiceImpl implements RepairOrderService {
 
         int totalPages = (int) Math.ceil((double) sorted.size() / size);
         return new PageResult<>(content, sorted.size(), p, size, totalPages);
+    }
+
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RepairOrderResponse> reviewableOrders() {
+        Long userId = ownershipChecker.currentUserId();
+        List<RepairOrder> all = orderRepository.searchAllByCreator(
+                userId, List.of(OrderStatusMachine.COMPLETED), null, null);
+        Set<Long> reviewed = new HashSet<>(jdbc.queryForList("select order_id from repair_review", Long.class));
+        Map<Long, String> levels = sellerLevels(all);
+        Map<Long, Long> fees = materialFees(all);
+        return all.stream()
+                .filter(o -> o.getAssigneeId() != null && !reviewed.contains(o.getId()))
+                .sorted(Comparator.comparing(RepairOrder::getCreatedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(50)
+                .map(o -> toResponse(o, levels.get(o.getAssigneeId()), fees.getOrDefault(o.getId(), 0L)))
+                .toList();
     }
 
     @Override

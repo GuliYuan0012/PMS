@@ -7,6 +7,7 @@ import com.pms.dto.request.UpdateRepairOrderRequest;
 import com.pms.dto.response.PageResult;
 import com.pms.dto.response.RepairOrderResponse;
 import com.pms.service.RepairOrderService;
+import java.util.List;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,6 +49,12 @@ public class RepairOrderController {
     @PreAuthorize("hasAuthority('order:submit')")
     public ApiResponse<RepairOrderResponse> cancel(@PathVariable Long id) {
         return ApiResponse.ok(service.cancel(id));
+    }
+
+    @GetMapping("/reviewable")
+    @PreAuthorize("hasAuthority('review:create')")
+    public ApiResponse<List<RepairOrderResponse>> reviewable() {
+        return ApiResponse.ok(service.reviewableOrders());
     }
 
     @GetMapping

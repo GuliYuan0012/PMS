@@ -1,7 +1,8 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
 import { listRepairOrders } from '@/api/repair'
-import { ORDER_CATEGORY, ORDER_STATUS, label } from '@/utils/labels'
+import { ORDER_CATEGORY, label } from '@/utils/labels'
+import StatusBadge from '@/components/StatusBadge.vue'
 
 const loading = ref(false)
 const list = ref([])
@@ -54,7 +55,7 @@ onMounted(load)
         v-model="keyword"
         placeholder="搜索描述"
         clearable
-        style="width: 220px"
+        class="search-input"
         @keyup.enter="page = 1; load()"
       />
     </div>
@@ -72,7 +73,7 @@ onMounted(load)
         </div>
         <p class="desc">{{ item.description }}</p>
         <div class="meta">
-          <span>状态：{{ label(ORDER_STATUS, item.status) }}</span>
+          <StatusBadge module="REPAIR_ORDER" :status="item.status" size="sm" />
           <span>材料费：¥{{ ((item.materialFeeFen || 0) / 100).toFixed(2) }}</span>
         </div>
       </el-card>
@@ -90,12 +91,60 @@ onMounted(load)
 </template>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.toolbar { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-.card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.title { font-weight: 600; }
-.desc { color: #606266; font-size: 14px; min-height: 40px; margin: 0 0 8px; }
-.meta { display: flex; justify-content: space-between; color: #909399; font-size: 12px; }
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pms-spacing-16);
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pms-spacing-12);
+  flex-wrap: wrap;
+}
+.search-input {
+  width: 220px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--pms-spacing-16);
+}
+.card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+.title { font-weight: var(--pms-font-weight-semibold); }
+.desc {
+  color: var(--pms-color-text-secondary);
+  font-size: var(--pms-font-size-14);
+  min-height: 40px;
+  margin: 0 0 8px;
+  word-break: break-word;
+}
+.meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--pms-color-text-muted);
+  font-size: var(--pms-font-size-12);
+}
 .pager { justify-content: center; }
+
+/* <768：单列卡片 */
+@media (max-width: 767.98px) {
+  .page { max-width: none; }
+  .grid { grid-template-columns: 1fr; gap: var(--pms-spacing-12); }
+  .search-input { width: 100%; }
+  .toolbar :deep(.el-radio-group) {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .toolbar :deep(.el-radio-button) { flex: 0 0 auto; }
+  .meta { justify-content: space-between; }
+}
 </style>

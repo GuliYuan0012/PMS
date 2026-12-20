@@ -33,4 +33,7 @@ public interface RepairOrderService {
 
     /** 报修人撤销工单（仅待受理/已派单）。 */
     RepairOrderResponse cancel(Long id);
+
+    /** 当前用户已完成且未评价的工单（评价表单用）。 */
+    java.util.List<com.pms.dto.response.RepairOrderResponse> reviewableOrders();
 }

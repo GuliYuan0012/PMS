@@ -4,6 +4,8 @@ import { ElMessage } from 'element-plus'
 import {
   listNotifications, unreadNotificationCount, markNotificationRead, readAllNotifications
 } from '@/api/notification'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 
 const TYPES = { BILL: '账单', ORDER: '工单', NOTICE: '公告', SYSTEM: '系统' }
 const typeTag = { BILL: 'warning', ORDER: 'primary', NOTICE: 'success', SYSTEM: 'info' }
@@ -18,6 +20,13 @@ const filter = reactive({ type: '', unreadOnly: false })
 
 const detail = ref(null)
 const detailVisible = ref(false)
+
+const columns = [
+  { prop: 'type', label: '类型', width: 90, priority: 'medium', slot: 'type' },
+  { prop: 'title', label: '标题', minWidth: 160, priority: 'high', slot: 'title' },
+  { prop: 'content', label: '内容', minWidth: 260, priority: 'high', slot: 'content' },
+  { prop: 'created_at', label: '时间', width: 170, priority: 'high' }
+]
 
 async function load() {
   loading.value = true
@@ -85,6 +94,15 @@ function onFilterChange() {
   load()
 }
 
+function onPageChange({ page: nextPage, pageSize: nextSize }) {
+  page.value = nextPage
+  if (nextSize && nextSize !== pageSize.value) {
+    pageSize.value = nextSize
+    page.value = 1
+  }
+  load()
+}
+
 onMounted(load)
 </script>
 
@@ -96,7 +114,7 @@ onMounted(load)
     </div>
 
     <div class="toolbar">
-      <el-select v-model="filter.type" placeholder="全部类型" clearable style="width: 130px" @change="onFilterChange">
+      <el-select v-model="filter.type" placeholder="全部类型" clearable class="type-select" @change="onFilterChange">
         <el-option v-for="(label, key) in TYPES" :key="key" :label="label" :value="key" />
       </el-select>
       <el-checkbox v-model="filter.unreadOnly" @change="onFilterChange">只看未读</el-checkbox>
@@ -106,41 +124,40 @@ onMounted(load)
       <el-button type="primary" :disabled="unreadCount === 0" @click="readAll">全部标为已读</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无消息">
-      <el-table-column label="类型" width="90">
-        <template #default="{ row }">
-          <el-tag :type="typeTag[row.type] || 'info'" size="small">{{ TYPES[row.type] || row.type }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="标题" min-width="160">
-        <template #default="{ row }">
-          <el-link type="primary" :underline="false" @click="openDetail(row)">
-            <span :class="{ unread: row.is_read === 0 }">{{ row.title }}</span>
-          </el-link>
-          <el-tag v-if="row.is_read === 0" type="danger" size="small" effect="plain" style="margin-left: 6px">未读</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="content" label="内容" min-width="260" show-overflow-tooltip />
-      <el-table-column prop="created_at" label="时间" width="170" />
-      <el-table-column label="操作" width="120">
-        <template #default="{ row }">
-          <el-button v-if="row.is_read === 0" type="primary" link @click="markRead(row)">标记已读</el-button>
-          <span v-else class="sub">已读</span>
-        </template>
-      </el-table-column>
-    </el-table>
+    <ResponsiveTable
+      :columns="columns"
+      :data="list"
+      :loading="loading"
+      row-key="id"
+      empty-text="暂无消息"
+      :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
+      :hide-on-single-page="true"
+      @page-change="onPageChange"
+    >
+      <template #type="{ row }">
+        <el-tag :type="typeTag[row.type] || 'info'" size="small">{{ TYPES[row.type] || row.type }}</el-tag>
+      </template>
+      <template #title="{ row }">
+        <el-link type="primary" :underline="false" @click="openDetail(row)">
+          <span :class="{ unread: row.is_read === 0 }">{{ row.title }}</span>
+        </el-link>
+        <el-tag v-if="row.is_read === 0" type="danger" size="small" effect="plain" class="unread-tag">未读</el-tag>
+      </template>
+      <template #content="{ row }">
+        <span class="content-text">{{ row.content }}</span>
+      </template>
+      <template #actions="{ row }">
+        <el-button v-if="row.is_read === 0" type="primary" link @click="markRead(row)">标记已读</el-button>
+        <span v-else class="sub">已读</span>
+      </template>
+    </ResponsiveTable>
 
-    <el-pagination
-      v-if="total > pageSize"
-      v-model:current-page="page"
-      :page-size="pageSize"
-      :total="total"
-      layout="total, prev, pager, next"
-      style="margin-top: 12px"
-      @current-change="load"
-    />
-
-    <el-dialog v-model="detailVisible" :title="detail?.title || '消息详情'" width="560px">
+    <ResponsiveSheet
+      v-model="detailVisible"
+      :title="detail?.title || '消息详情'"
+      width="560px"
+      drawer-size="80%"
+    >
       <p v-if="detail" class="meta">
         {{ TYPES[detail.type] || detail.type }} · {{ detail.created_at }}
         <span v-if="detail.biz_id"> · 关联业务 #{{ detail.biz_id }}</span>
@@ -149,16 +166,41 @@ onMounted(load)
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveSheet>
   </div>
 </template>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pms-spacing-16);
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+.toolbar { display: flex; gap: var(--pms-spacing-8); flex-wrap: wrap; align-items: center; }
+.type-select { width: 130px; }
 .grow { flex: 1; }
-.sub { color: var(--pms-muted); font-size: 12px; }
-.unread { font-weight: 600; }
-.meta { color: var(--pms-muted); font-size: 12px; margin: 0 0 12px; }
-.content { white-space: pre-wrap; word-break: break-word; font-size: 14px; line-height: 1.9; color: #374151; }
+.sub { color: var(--pms-muted); font-size: var(--pms-font-size-12); }
+.unread { font-weight: var(--pms-font-weight-semibold); }
+.unread-tag { margin-left: 6px; }
+.content-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+  color: var(--pms-color-text-secondary);
+  font-size: var(--pms-font-size-14);
+}
+.meta { color: var(--pms-muted); font-size: var(--pms-font-size-12); margin: 0 0 12px; }
+.content { white-space: pre-wrap; word-break: break-word; font-size: var(--pms-font-size-14); line-height: 1.9; color: var(--pms-color-text-secondary); }
+
+@media (max-width: 767.98px) {
+  .page { max-width: none; }
+  .type-select { flex: 0 0 auto; }
+  .grow { display: none; }
+  .toolbar :deep(.el-button) { flex: 0 0 auto; }
+}
 </style>

@@ -191,4 +191,27 @@ class ReviewApiTest {
                 result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
                 .contains("\"rating\":4");
     }
+
+    // ---------- 待评价列表 ----------
+
+    @Test
+    @DisplayName("待评价列表：已完成且未评价的工单出现，评价后移除")
+    void reviewableList() throws Exception {
+        mockMvc.perform(get("/api/repair-orders/reviewable").header("Authorization", residentA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data[*].id").value(org.hamcrest.Matchers.hasItem((int) completedOrderId)));
+
+        mockMvc.perform(post("/api/repair-orders/" + completedOrderId + "/reviews")
+                        .header("Authorization", residentA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("5", "待评价列表测试")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0));
+
+        mockMvc.perform(get("/api/repair-orders/reviewable").header("Authorization", residentA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data[*].id").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem((int) completedOrderId))));
+    }
 }

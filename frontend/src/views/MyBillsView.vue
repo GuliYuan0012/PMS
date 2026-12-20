@@ -2,14 +2,24 @@
 import { onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { myBills, payBill } from '@/api/bill'
-import { BILL_STATUS, label } from '@/utils/labels'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 
 const loading = ref(false)
 const list = ref([])
 const filter = ref('')
 
+const columns = [
+  { prop: 'period', label: '账期', width: 110, priority: 'high' },
+  { prop: 'amountFen', label: '金额', width: 120, priority: 'high', slot: 'amount' },
+  { prop: 'paidFen', label: '已缴', width: 120, priority: 'medium', slot: 'paid' },
+  { prop: 'dueDate', label: '到期日', width: 130, priority: 'high' },
+  { prop: 'status', label: '状态', width: 110, priority: 'high', slot: 'status' }
+]
 
-const statusType = { PENDING: 'warning', PARTIAL: 'warning', PAID: 'success', OVERDUE: 'danger', VOID: 'info' }
+function payable(row) {
+  return ['PENDING', 'PARTIAL', 'OVERDUE'].includes(row.status)
+}
 
 async function load() {
   loading.value = true
@@ -51,37 +61,57 @@ onMounted(load)
       <el-button @click="load">刷新</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无账单">
-      <el-table-column prop="period" label="账期" width="110" />
-      <el-table-column label="金额" width="120">
-        <template #default="{ row }">¥{{ (row.amountFen / 100).toFixed(2) }}</template>
-      </el-table-column>
-      <el-table-column label="已缴" width="120">
-        <template #default="{ row }">¥{{ (row.paidFen / 100).toFixed(2) }}</template>
-      </el-table-column>
-      <el-table-column prop="dueDate" label="到期日" width="130" />
-      <el-table-column label="状态" width="110">
-        <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'">{{ label(BILL_STATUS, row.status) }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作">
-        <template #default="{ row }">
-          <el-button
-            v-if="['PENDING', 'PARTIAL', 'OVERDUE'].includes(row.status)"
-            type="primary"
-            size="small"
-            @click="pay(row)"
-          >去缴费</el-button>
-          <span v-else class="done">已完成</span>
-        </template>
-      </el-table-column>
-    </el-table>
+    <ResponsiveTable
+      :columns="columns"
+      :data="list"
+      :loading="loading"
+      row-key="id"
+      empty-text="暂无账单"
+    >
+      <template #amount="{ row }">¥{{ (row.amountFen / 100).toFixed(2) }}</template>
+      <template #paid="{ row }">¥{{ (row.paidFen / 100).toFixed(2) }}</template>
+      <template #status="{ row }">
+        <StatusBadge module="BILL" :status="row.status" size="sm" />
+      </template>
+      <template #actions="{ row }">
+        <el-button
+          v-if="payable(row)"
+          type="primary"
+          size="small"
+          @click="pay(row)"
+        >去缴费</el-button>
+        <span v-else class="done">已完成</span>
+      </template>
+    </ResponsiveTable>
   </div>
 </template>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.toolbar { display: flex; justify-content: space-between; }
-.done { color: #909399; font-size: 13px; }
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pms-spacing-16);
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+}
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--pms-spacing-8);
+}
+.done { color: var(--pms-color-text-muted); font-size: var(--pms-font-size-12); }
+
+@media (max-width: 767.98px) {
+  .page { max-width: none; }
+  .toolbar :deep(.el-radio-group) {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .toolbar :deep(.el-radio-button) { flex: 0 0 auto; }
+}
 </style>

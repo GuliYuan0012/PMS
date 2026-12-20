@@ -1,39 +1,125 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listRepairOrders, createRepairOrder, cancelRepairOrder } from '@/api/repair'
-import { ORDER_STATUS, label } from '@/utils/labels'
+import { listRepairOrders, reviewableOrders, createRepairOrder, cancelRepairOrder, createReview } from '@/api/repair'
+import { uploadAttachment } from '@/api/attachment'
+import { ORDER_CATEGORY, label } from '@/utils/labels'
+import { useSubmitGuard } from '@/composables/useSubmitGuard'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
+import ImageUploader from '@/components/ImageUploader.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 
 const loading = ref(false)
 const list = ref([])
 const dialog = ref(false)
-const form = reactive({ houseId: 1, category: 'WATER', urgency: 'NORMAL', description: '' })
+const form = reactive({ houseId: 1, category: 'WATER', urgency: 'NORMAL', description: '', images: [] })
 
+const reviewDialog = ref(false)
+const reviewTarget = ref(null)
+const reviewForm = reactive({ rating: 5, content: '' })
 
-const statusType = {
-  PENDING: 'warning', ASSIGNED: '', IN_PROGRESS: '', COMPLETED: 'success', CANCELED: 'info'
-}
+const columns = [
+  { prop: 'category', label: '类别', width: 100, priority: 'high', slot: 'category' },
+  { prop: 'description', label: '描述', minWidth: 180, priority: 'high' },
+  { prop: 'status', label: '状态', width: 110, priority: 'high', slot: 'status' },
+  { prop: 'sellerLevel', label: '卖家等级', width: 100, priority: 'medium', slot: 'level' },
+  { prop: 'createdAt', label: '提交时间', width: 170, priority: 'medium' }
+]
 
 async function load() {
   loading.value = true
   try {
     const data = await listRepairOrders({ page: 1, pageSize: 50, sort: 'latest' })
-    list.value = data.list
+    let reviewables = []
+    try {
+      reviewables = await reviewableOrders()
+    } catch {
+      reviewables = []
+    }
+    const activeList = data.list || []
+    const activeIds = new Set(activeList.map((o) => o.id))
+    // 在办工单 + 已完成待评价工单（后端待评价列表）合并展示
+    list.value = [...(reviewables || []).filter((o) => !activeIds.has(o.id)), ...activeList]
   } finally {
     loading.value = false
   }
 }
 
-async function submit() {
+function resetRepairForm() {
+  Object.assign(form, {
+    houseId: 1,
+    category: 'WATER',
+    urgency: 'NORMAL',
+    description: '',
+    images: []
+  })
+}
+
+function openCreate() {
+  resetRepairForm()
+  dialog.value = true
+}
+
+const { submitting, run: runSubmit } = useSubmitGuard(async () => {
   if (!form.description.trim()) {
     ElMessage.warning('请填写问题描述')
     return
   }
-  await createRepairOrder({ ...form, houseId: Number(form.houseId) })
-  ElMessage.success('报修已提交')
+  const created = await createRepairOrder({
+    houseId: Number(form.houseId),
+    category: form.category,
+    urgency: form.urgency,
+    description: form.description
+  })
+  // 图片走既有统一附件接口（REPAIR_ORDER）逐张上传，失败不影响工单本身
+  let failed = 0
+  if (form.images.length && created?.id) {
+    for (const file of form.images) {
+      try {
+        await uploadAttachment(file, 'REPAIR_ORDER', created.id)
+      } catch {
+        failed += 1
+      }
+    }
+  } else if (form.images.length) {
+    failed = form.images.length
+  }
+  if (failed) ElMessage.warning(`报修已提交，${failed} 张图片上传失败`)
+  else ElMessage.success('报修已提交')
   dialog.value = false
-  form.description = ''
+  resetRepairForm()
   load()
+})
+
+function submit() {
+  return runSubmit()
+}
+
+function openReview(row) {
+  reviewTarget.value = row
+  reviewForm.rating = 5
+  reviewForm.content = ''
+  reviewDialog.value = true
+}
+
+const { submitting: reviewSubmitting, run: runReview } = useSubmitGuard(async () => {
+  if (!reviewTarget.value) return
+  if (!reviewForm.rating) {
+    ElMessage.warning('请选择评分')
+    return
+  }
+  await createReview(reviewTarget.value.id, {
+    rating: reviewForm.rating,
+    content: reviewForm.content.trim() || undefined
+  })
+  ElMessage.success('评价已提交')
+  reviewDialog.value = false
+  load()
+})
+
+function submitReview() {
+  return runReview()
 }
 
 async function cancel(row) {
@@ -57,40 +143,41 @@ onMounted(load)
       <p class="page-subtitle">提交报修并跟踪处理进度</p>
     </div>
     <div class="toolbar">
-      <el-button type="primary" @click="dialog = true">新建报修</el-button>
+      <el-button type="primary" @click="openCreate">新建报修</el-button>
       <el-button @click="load">刷新</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无报修">
-      <el-table-column prop="category" label="类别" width="110" />
-      <el-table-column prop="description" label="描述" show-overflow-tooltip />
-      <el-table-column label="状态" width="110">
-        <template #default="{ row }">
-          <el-tag :type="statusType[row.status] || 'info'">{{ label(ORDER_STATUS, row.status) }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="卖家等级" width="110">
-        <template #default="{ row }">
-          <el-tag v-if="row.sellerLevel" effect="dark" round size="small">{{ row.sellerLevel }}</el-tag>
-          <span v-else class="muted">—</span>
-        </template>
-      </el-table-column>
-      <el-table-column prop="createdAt" label="提交时间" width="180" />
-      <el-table-column label="操作" width="110">
-        <template #default="{ row }">
-          <el-button v-if="row.status === 'PENDING'" type="danger" link @click="cancel(row)">撤销</el-button>
-          <span v-else class="muted">—</span>
-        </template>
-      </el-table-column>
-    </el-table>
+    <ResponsiveTable
+      :columns="columns"
+      :data="list"
+      :loading="loading"
+      row-key="id"
+      empty-text="暂无报修"
+      :actions-width="130"
+    >
+      <template #category="{ row }">{{ label(ORDER_CATEGORY, row.category) }}</template>
+      <template #status="{ row }">
+        <StatusBadge module="REPAIR_ORDER" :status="row.status" size="sm" />
+      </template>
+      <template #level="{ row }">
+        <el-tag v-if="row.sellerLevel" effect="dark" round size="small">{{ row.sellerLevel }}</el-tag>
+        <span v-else class="muted">—</span>
+      </template>
+      <template #actions="{ row }">
+        <el-button v-if="row.status === 'PENDING'" type="danger" link @click="cancel(row)">撤销</el-button>
+        <el-button v-if="row.status === 'COMPLETED'" type="primary" link @click="openReview(row)">评价</el-button>
+        <span v-if="row.status !== 'PENDING' && row.status !== 'COMPLETED'" class="muted">—</span>
+      </template>
+    </ResponsiveTable>
 
-    <el-dialog v-model="dialog" title="新建报修" width="460px">
-      <el-form label-width="80px">
+    <!-- 新建报修：手机底部抽屉 / PC 居中弹窗；图片支持拍照 + 多选预览 -->
+    <ResponsiveSheet v-model="dialog" title="新建报修" width="520px" drawer-size="88%">
+      <el-form label-position="top" class="full-form">
         <el-form-item label="房屋ID">
-          <el-input v-model="form.houseId" placeholder="如 1" />
+          <el-input v-model="form.houseId" placeholder="如 1" inputmode="numeric" />
         </el-form-item>
         <el-form-item label="类别">
-          <el-select v-model="form.category">
+          <el-select v-model="form.category" style="width: 100%">
             <el-option label="水暖" value="WATER" />
             <el-option label="电气" value="ELECTRIC" />
             <el-option label="门窗" value="DOOR" />
@@ -98,26 +185,74 @@ onMounted(load)
           </el-select>
         </el-form-item>
         <el-form-item label="紧急程度">
-          <el-select v-model="form.urgency">
+          <el-select v-model="form.urgency" style="width: 100%">
             <el-option label="普通" value="NORMAL" />
             <el-option label="紧急" value="URGENT" />
             <el-option label="特急" value="EMERGENCY" />
           </el-select>
         </el-form-item>
         <el-form-item label="问题描述">
-          <el-input v-model="form.description" type="textarea" :rows="3" placeholder="请描述具体问题" />
+          <el-input v-model="form.description" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="请描述具体问题" />
+        </el-form-item>
+        <el-form-item label="现场图片（选填）">
+          <ImageUploader v-model="form.images" :max="6" :max-size-mb="2" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="dialog = false">取消</el-button>
-        <el-button type="primary" @click="submit">提交</el-button>
+        <el-button type="primary" :loading="submitting" @click="submit">提交报修</el-button>
       </template>
-    </el-dialog>
+    </ResponsiveSheet>
+
+    <!-- 评价：手机底部抽屉 / PC 居中弹窗 -->
+    <ResponsiveSheet v-model="reviewDialog" title="评价工单" width="480px" drawer-size="78%">
+      <el-form label-position="top" class="full-form">
+        <el-form-item label="服务评分">
+          <el-rate v-model="reviewForm.rating" :max="5" size="large" show-score score-template="{value} 分" />
+        </el-form-item>
+        <el-form-item label="评价内容">
+          <el-input
+            v-model="reviewForm.content"
+            type="textarea"
+            :rows="4"
+            maxlength="200"
+            show-word-limit
+            placeholder="说说本次维修服务体验（选填，最多 200 字）"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="reviewDialog = false">取消</el-button>
+        <el-button type="primary" :loading="reviewSubmitting" @click="submitReview">提交评价</el-button>
+      </template>
+    </ResponsiveSheet>
   </div>
 </template>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.toolbar { display: flex; justify-content: space-between; }
-.muted { color: #c0c4cc; }
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pms-spacing-16);
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+}
+.toolbar { display: flex; justify-content: space-between; gap: var(--pms-spacing-8); }
+.muted { color: var(--pms-color-text-placeholder); }
+.full-form :deep(.el-form-item) { margin-bottom: var(--pms-spacing-16); }
+.full-form :deep(.el-form-item__label) {
+  font-size: var(--pms-font-size-14);
+  color: var(--pms-color-text-secondary);
+  font-weight: var(--pms-font-weight-medium);
+}
+.full-form :deep(.el-input),
+.full-form :deep(.el-textarea),
+.full-form :deep(.el-select) { width: 100%; }
+.full-form :deep(.el-rate) { height: auto; }
+
+@media (max-width: 767.98px) {
+  .page { max-width: none; }
+  .toolbar :deep(.el-button) { flex: 1; }
+}
 </style>

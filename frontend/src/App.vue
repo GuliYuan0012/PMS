@@ -1,13 +1,16 @@
 <script setup>
 import { computed, watch, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import AppHeader from '@/components/AppHeader.vue'
+import MobileTabBar from '@/components/MobileTabBar.vue'
 import AppSidebar from '@/components/AppSidebar.vue'
 import GlobalLoadingBar from '@/components/GlobalLoadingBar.vue'
 import RouteProgressBar from '@/components/RouteProgressBar.vue'
 
 const auth = useAuthStore()
+const route = useRoute()
 const { isMobile, isTablet, isDesktop } = useBreakpoint()
 const drawerOpen = ref(false)
 
@@ -18,6 +21,10 @@ watch(isMobile, (mobile) => {
 watch(() => auth.isLoggedIn, (loggedIn) => {
   if (!loggedIn) drawerOpen.value = false
 })
+
+const MOBILE_TAB_PATHS = ['/orders', '/my/bills', '/messages', '/me/profile']
+const showMobileTab = computed(() =>
+  auth.isLoggedIn && auth.role === 'RESIDENT' && isMobile.value && MOBILE_TAB_PATHS.includes(route.path))
 
 const shellClass = computed(() => ({
   'layout-mobile': isMobile.value,
@@ -34,7 +41,7 @@ const shellClass = computed(() => ({
     <div class="app-body">
       <!-- ≥992 常驻侧栏；768~991 折叠图标栏；<768 使用抽屉 -->
       <AppSidebar v-if="auth.isLoggedIn && !isMobile" :collapsed="isTablet" />
-      <main class="app-main" :class="{ 'is-single-column': isMobile }">
+      <main class="app-main" :class="{ 'is-single-column': isMobile, 'has-mobile-tab': showMobileTab }">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />
@@ -42,6 +49,7 @@ const shellClass = computed(() => ({
         </router-view>
       </main>
     </div>
+    <MobileTabBar v-if="showMobileTab" />
 
     <el-drawer
       v-if="auth.isLoggedIn"
@@ -89,6 +97,11 @@ const shellClass = computed(() => ({
   width: 100%;
   max-width: none;
   padding: var(--pms-spacing-16) var(--pms-spacing-12) 40px;
+}
+
+/* 底部 tab 导航占位（移动端） */
+.app-shell.layout-mobile .app-main.has-mobile-tab {
+  padding-bottom: calc(58px + env(safe-area-inset-bottom) + var(--pms-spacing-16));
 }
 
 /* 抽屉内导航 */

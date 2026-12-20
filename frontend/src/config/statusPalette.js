@@ -37,7 +37,8 @@ export const STATUS_PALETTES = Object.freeze({
     APPROVED: { label: '已通过', tone: 'primary' },
     ENTERED: { label: '已入场', tone: 'success' },
     REJECTED: { label: '已拒绝', tone: 'danger' },
-    EXPIRED: { label: '已过期', tone: 'neutral' }
+    EXPIRED: { label: '已过期', tone: 'neutral' },
+    LEFT: { label: '已离开', tone: 'neutral' }
   }),
   // 巡检任务
   INSPECTION_TASK: Object.freeze({
