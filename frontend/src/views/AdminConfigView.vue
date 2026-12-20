@@ -2,7 +2,9 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listConfigs, createConfig, updateConfig } from '@/api/config'
+import { systemConfigGroupRank, systemConfigMeta } from '@/config/systemConfigMeta'
 import PageGuide from '@/components/PageGuide.vue'
+import ChangeConfirmDialog from '@/components/ChangeConfirmDialog.vue'
 
 const loading = ref(false)
 const list = ref([])
@@ -10,7 +12,11 @@ const keyword = ref('')
 
 const dialog = ref(false)
 const editingKey = ref(null)
+const editingRow = ref(null)
 const saving = ref(false)
+const confirmDialog = ref(false)
+const changes = ref([])
+const openGroups = ref([])
 const form = reactive({ configKey: '', configValue: '', description: '', encrypted: false, configGroup: '通用' })
 
 const groupOptions = computed(() => {
@@ -34,13 +40,25 @@ const grouped = computed(() => {
   }
   return Array.from(map.entries())
     .map(([name, items]) => ({ name, items }))
-    .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'))
+    .sort((a, b) => {
+      const rankDiff = systemConfigGroupRank(a.name) - systemConfigGroupRank(b.name)
+      return rankDiff || a.name.localeCompare(b.name, 'zh-CN')
+    })
 })
+
+function descriptionOf(row) {
+  return systemConfigMeta(row.configKey).description || row.description || '—'
+}
+
+function defaultOf(row) {
+  return systemConfigMeta(row.configKey).defaultValue || '—'
+}
 
 async function load() {
   loading.value = true
   try {
     list.value = await listConfigs()
+    openGroups.value = grouped.value.map((group) => group.name)
   } finally {
     loading.value = false
   }
@@ -48,12 +66,14 @@ async function load() {
 
 function openCreate() {
   editingKey.value = null
+  editingRow.value = null
   Object.assign(form, { configKey: '', configValue: '', description: '', encrypted: false, configGroup: '通用' })
   dialog.value = true
 }
 
 function openEdit(row) {
   editingKey.value = row.configKey
+  editingRow.value = row
   Object.assign(form, {
     configKey: row.configKey,
     configValue: row.encrypted ? '' : (row.configValue ?? ''),
@@ -62,6 +82,28 @@ function openEdit(row) {
     configGroup: row.configGroup || '通用'
   })
   dialog.value = true
+}
+
+function prepareEditChanges() {
+  const row = editingRow.value
+  if (!row) return []
+  const list = []
+  const oldValue = row.encrypted ? '******（已加密）' : (row.configValue ?? '')
+  const hasValueChange = form.configValue !== '' && form.configValue !== undefined && form.configValue !== null
+  if (hasValueChange) {
+    list.push({
+      label: '配置值',
+      from: oldValue,
+      to: row.encrypted ? '******（已修改，加密保存）' : form.configValue
+    })
+  }
+  const oldDesc = row.description || ''
+  const newDesc = form.description || ''
+  if (oldDesc !== newDesc) list.push({ label: '说明', from: oldDesc || '（空）', to: newDesc || '（空）' })
+  const oldGroup = row.configGroup || '通用'
+  const newGroup = form.configGroup || '通用'
+  if (oldGroup !== newGroup) list.push({ label: '配置分组', from: oldGroup, to: newGroup })
+  return list
 }
 
 async function save() {
@@ -73,26 +115,47 @@ async function save() {
     ElMessage.warning('请填写配置内容')
     return
   }
+  if (editingKey.value) {
+    const list = prepareEditChanges()
+    if (!list.length) {
+      ElMessage.info('没有修改任何内容')
+      return
+    }
+    changes.value = list
+    confirmDialog.value = true
+    return
+  }
   saving.value = true
   try {
-    if (editingKey.value) {
-      const payload = { description: form.description || null, configGroup: form.configGroup || '通用' }
-      // 加密项不回显明文：value 留空表示保持原值
-      if (form.configValue !== '' && form.configValue !== undefined) {
-        payload.configValue = form.configValue
-      }
-      await updateConfig(editingKey.value, payload)
-      ElMessage.success('已保存，修改即时生效')
-    } else {
-      await createConfig({
-        configKey: form.configKey,
-        configValue: form.configValue,
-        description: form.description || null,
-        encrypted: form.encrypted,
-        configGroup: form.configGroup || '通用'
-      })
-      ElMessage.success('配置已新增')
+    await createConfig({
+      configKey: form.configKey,
+      configValue: form.configValue,
+      description: form.description || null,
+      encrypted: form.encrypted,
+      configGroup: form.configGroup || '通用'
+    })
+    ElMessage.success('配置已新增')
+    dialog.value = false
+    await load()
+  } catch {
+    // 拦截器已提示
+  } finally {
+    saving.value = false
+  }
+}
+
+async function confirmEdit() {
+  if (!editingKey.value || saving.value) return
+  saving.value = true
+  try {
+    const payload = { description: form.description || null, configGroup: form.configGroup || '通用' }
+    // 加密项不回显明文：value 留空表示保持原值；填写后仍由既有后端加密保存
+    if (form.configValue !== '' && form.configValue !== undefined) {
+      payload.configValue = form.configValue
     }
+    await updateConfig(editingKey.value, payload)
+    ElMessage.success('已保存，修改即时生效')
+    confirmDialog.value = false
     dialog.value = false
     await load()
   } catch {
@@ -122,36 +185,43 @@ onMounted(load)
     </div>
 
     <div v-loading="loading" class="groups">
-      <el-card v-for="g in grouped" :key="g.name" shadow="never" class="group-card">
-        <template #header>
-          <div class="group-head">
-            <span class="group-name">{{ g.name }}</span>
-            <el-tag size="small" type="info">{{ g.items.length }} 项</el-tag>
-          </div>
-        </template>
-        <el-table :data="g.items" stripe empty-text="暂无配置">
-          <el-table-column prop="configKey" label="配置键" min-width="220" />
-          <el-table-column label="配置值" min-width="160">
-            <template #default="{ row }">
-              <span v-if="row.encrypted" class="muted">******（已加密）</span>
-              <span v-else>{{ row.configValue }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column prop="description" label="说明" min-width="220" show-overflow-tooltip />
-          <el-table-column label="加密" width="80">
-            <template #default="{ row }">
-              <el-tag :type="row.encrypted ? 'warning' : 'info'" size="small">{{ row.encrypted ? '是' : '否' }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="updatedBy" label="修改人" width="90" />
-          <el-table-column prop="updatedAt" label="最后修改时间" width="170" />
-          <el-table-column label="操作" width="100">
-            <template #default="{ row }">
-              <el-button type="primary" link @click="openEdit(row)">编辑</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+      <el-collapse v-if="grouped.length" v-model="openGroups" class="config-collapse">
+        <el-collapse-item v-for="g in grouped" :key="g.name" :name="g.name">
+          <template #title>
+            <div class="group-head">
+              <span class="group-name">{{ g.name }}</span>
+              <el-tag size="small" type="info" effect="plain">{{ g.items.length }} 项</el-tag>
+            </div>
+          </template>
+          <el-table :data="g.items" stripe empty-text="暂无配置">
+            <el-table-column prop="configKey" label="配置键" min-width="210" />
+            <el-table-column label="一句话说明" min-width="280">
+              <template #default="{ row }">{{ descriptionOf(row) }}</template>
+            </el-table-column>
+            <el-table-column label="当前值" min-width="150">
+              <template #default="{ row }">
+                <span v-if="row.encrypted" class="muted">******（已加密）</span>
+                <span v-else>{{ row.configValue }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="默认值" width="130">
+              <template #default="{ row }"><span class="default-value">{{ defaultOf(row) }}</span></template>
+            </el-table-column>
+            <el-table-column label="加密" width="70">
+              <template #default="{ row }">
+                <el-tag :type="row.encrypted ? 'warning' : 'info'" size="small">{{ row.encrypted ? '是' : '否' }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="updatedBy" label="修改人" width="80" />
+            <el-table-column prop="updatedAt" label="最后修改时间" width="165" />
+            <el-table-column label="操作" width="80" fixed="right">
+              <template #default="{ row }">
+                <el-button type="primary" link @click="openEdit(row)">编辑</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-collapse-item>
+      </el-collapse>
       <el-empty v-if="!grouped.length" description="暂无配置" />
     </div>
 
@@ -182,6 +252,14 @@ onMounted(load)
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
+
+    <ChangeConfirmDialog
+      v-model="confirmDialog"
+      title="确认修改配置"
+      :changes="changes"
+      :loading="saving"
+      @confirm="confirmEdit"
+    />
   </div>
 </template>
 
@@ -189,8 +267,13 @@ onMounted(load)
 .page { display: flex; flex-direction: column; gap: 16px; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .groups { display: flex; flex-direction: column; gap: 16px; }
+.config-collapse { border: 1px solid var(--pms-color-border); border-radius: var(--pms-radius-lg); background: var(--pms-color-surface); overflow: hidden; }
+.config-collapse :deep(.el-collapse-item__header) { height: 48px; line-height: 48px; padding: 0 var(--pms-spacing-16); font-size: var(--pms-font-size-14); font-weight: var(--pms-font-weight-semibold); }
+.config-collapse :deep(.el-collapse-item__wrap) { border-bottom-color: var(--pms-color-border); }
+.config-collapse :deep(.el-collapse-item__content) { padding: 0 var(--pms-spacing-16) var(--pms-spacing-16); }
 .group-head { display: flex; align-items: center; gap: 8px; }
 .group-name { font-weight: 600; }
+.default-value { color: var(--pms-color-text-muted); font-size: var(--pms-font-size-12); }
 .muted { color: var(--pms-muted); }
 .hint { color: var(--pms-muted); font-size: 12px; }
 </style>
