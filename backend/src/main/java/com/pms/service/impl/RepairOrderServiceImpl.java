@@ -1,5 +1,6 @@
 package com.pms.service.impl;
 
+import com.pms.service.NotificationType;
 import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
@@ -238,7 +239,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
         RepairOrder approved = load(id);
-        notificationService.notify(approved.getCreatorId(), "ORDER", "报修工单已派单",
+        notificationService.send(approved.getCreatorId(), NotificationType.ORDER, "报修工单已派单",
                 "工单 #" + id + " 已派单，请保持电话畅通", id);
         return toResponse(approved);
     }
@@ -258,7 +259,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
         RepairOrder rejected = load(id);
-        notificationService.notify(rejected.getCreatorId(), "ORDER", "报修工单被驳回",
+        notificationService.send(rejected.getCreatorId(), NotificationType.ORDER, "报修工单被驳回",
                 "工单 #" + id + " 被驳回：" + reason, id);
         return toResponse(rejected);
     }

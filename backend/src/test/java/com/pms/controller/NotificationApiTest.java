@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.service.NotificationType;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -240,7 +241,7 @@ class NotificationApiTest {
     @DisplayName("默认关闭真实发送：app.sms.enabled=false，通知写入后短信记录为 SKIPPED")
     void smsDisabledByDefault() {
         org.assertj.core.api.Assertions.assertThat(smsEnabled).isFalse();
-        notificationService.notify(10912L, "SYSTEM", "通道关闭测试", "内容", null);
+        notificationService.send(10912L, NotificationType.SYSTEM, "通道关闭测试", "内容", null);
         java.util.Map<String, Object> rec = jdbc.queryForMap(
                 "select status, attempts, last_error from notification_send_record where user_id = 10912 order by id desc limit 1");
         org.assertj.core.api.Assertions.assertThat(rec.get("status")).isEqualTo("SKIPPED");

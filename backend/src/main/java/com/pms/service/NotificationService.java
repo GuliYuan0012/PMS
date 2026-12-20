@@ -4,7 +4,9 @@ import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.sms.SmsDispatchService;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,8 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
-    private static final Set<String> TYPES = Set.of("BILL", "ORDER", "NOTICE", "SYSTEM");
-
     private final JdbcTemplate jdbc;
     private final SmsDispatchService smsDispatchService;
 
@@ -30,21 +30,43 @@ public class NotificationService {
     }
 
     /**
-     * 写入一条站内通知。
-     *
-     * <p>使用 try-catch 保证「通知失败不阻断主流程」：任何异常只记 warn 日志，不向外抛。
-     * 与业务处于同一事务（业务回滚则通知一起回滚），但通知语句失败时异常被吞掉，
-     * 不会导致调用方事务中断。
+     * 统一发送入口：写站内通知 + 可选外部通道（短信由 SmsDispatchService 负责，自带重试任务）。
+     * 任何失败只 warn，不阻断主流程。
      */
-    public void notify(Long userId, String type, String title, String content, Long bizId) {
+    public void send(Long userId, NotificationType type, String title, String content, Long bizId) {
+        sendQuietly(userId, type, title, content, bizId);
+    }
+
+    /**
+     * 批量发送：每个用户独立写入，单个失败不影响其他用户；返回成功写入人数。
+     * userIds 为空返回 0；重复用户自动去重。
+     */
+    public int sendBatch(Collection<Long> userIds, NotificationType type, String title, String content, Long bizId) {
+        if (userIds == null || userIds.isEmpty()) {
+            return 0;
+        }
+        Set<Long> distinct = new LinkedHashSet<>();
+        for (Long uid : userIds) {
+            if (uid != null) {
+                distinct.add(uid);
+            }
+        }
+        int ok = 0;
+        for (Long uid : distinct) {
+            if (sendQuietly(uid, type, title, content, bizId)) {
+                ok++;
+            }
+        }
+        return ok;
+    }
+
+    /** 写入一条通知并派发外部通道；返回是否写入成功。所有异常都被吞掉。 */
+    private boolean sendQuietly(Long userId, NotificationType type, String title, String content, Long bizId) {
         if (userId == null) {
-            return;
+            return false;
         }
         try {
-            String t = type == null ? "SYSTEM" : type.trim().toUpperCase();
-            if (!TYPES.contains(t)) {
-                t = "SYSTEM";
-            }
+            NotificationType t = type == null ? NotificationType.SYSTEM : type;
             String ti = title == null ? "通知" : title.trim();
             if (ti.length() > 100) {
                 ti = ti.substring(0, 100);
@@ -54,30 +76,39 @@ public class NotificationService {
                 ct = ct.substring(0, 500);
             }
             jdbc.update("insert into notification (user_id, type, title, content, biz_id, is_read) "
-                    + "values (?, ?, ?, ?, ?, 0)", userId, t, ti, ct, bizId);
-            // 外部通道（短信）由 SmsDispatchService 决定是否真发；任何失败都不影响通知与业务
+                    + "values (?, ?, ?, ?, ?, 0)", userId, t.code(), ti, ct, bizId);
+            // 可选外部通道：失败/异常都不影响已写入的站内通知
             try {
                 Long notificationId = jdbc.queryForObject("select last_insert_id()", Long.class);
                 if (notificationId != null) {
-                    smsDispatchService.dispatch(notificationId, userId, t, ti, ct);
+                    smsDispatchService.dispatch(notificationId, userId, t.code(), ti, ct);
                 }
-            } catch (Exception ignore) {
-                log.warn("外部通道派发失败（已忽略）: userId={}, err={}", userId, ignore.getMessage());
+            } catch (Exception ex) {
+                log.warn("外部通道派发失败（已忽略，不影响站内通知）: userId={}, err={}", userId, ex.getMessage());
             }
+            return true;
         } catch (Exception ex) {
-            log.warn("写入站内通知失败（已忽略，不阻断主流程）: userId={}, type={}, title={}, err={}",
+            log.warn("站内通知发送失败（已忽略，不阻断主流程）: userId={}, type={}, title={}, err={}",
                     userId, type, title, ex.getMessage());
+            return false;
         }
     }
 
-    /** 给一组用户各写一条通知（同样失败不阻断）。 */
+    /**
+     * @deprecated 使用 {@link #send(Long, NotificationType, String, String, Long)}。
+     * 字符串类型兼容入口：非法/空类型按 SYSTEM 兜底。
+     */
+    @Deprecated
+    public void notify(Long userId, String type, String title, String content, Long bizId) {
+        NotificationType t = NotificationType.fromCode(type);
+        send(userId, t == null ? NotificationType.SYSTEM : t, title, content, bizId);
+    }
+
+    /** @deprecated 使用 {@link #sendBatch(Collection, NotificationType, String, String, Long)}。 */
+    @Deprecated
     public void notifyAll(List<Long> userIds, String type, String title, String content, Long bizId) {
-        if (userIds == null) {
-            return;
-        }
-        for (Long uid : userIds) {
-            notify(uid, type, title, content, bizId);
-        }
+        NotificationType t = NotificationType.fromCode(type);
+        sendBatch(userIds, t == null ? NotificationType.SYSTEM : t, title, content, bizId);
     }
 
     // ---------------- 查询 ----------------
@@ -93,7 +124,7 @@ public class NotificationService {
         args.add(userId);
         if (type != null && !type.isBlank()) {
             String t = type.trim().toUpperCase();
-            if (!TYPES.contains(t)) {
+            if (!NotificationType.isValid(t)) {
                 throw new BizException(ErrorCode.PARAM_INVALID, "通知类型不合法：" + type);
             }
             sql.append(" and type = ?");

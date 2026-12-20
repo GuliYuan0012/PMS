@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.service.NotificationType;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -68,7 +69,7 @@ class SmsDispatchApiTest {
     @Test
     @DisplayName("通知触发短信：日志实现发送成功，模板渲染、手机号、关联通知")
     void notifySendsSms() {
-        notificationService.notify(USER, "BILL", "新账单已出账", "账期 2033-01 应缴 ¥100", 88L);
+        notificationService.send(USER, NotificationType.BILL, "新账单已出账", "账期 2033-01 应缴 ¥100", 88L);
 
         Map<String, Object> rec = latestSendRecord(USER);
         assertThat(rec.get("status")).isEqualTo("SUCCESS");
@@ -93,7 +94,7 @@ class SmsDispatchApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content_template").value("新模板:{title}|{content}"));
 
-        notificationService.notify(USER, "BILL", "标题A", "内容B", null);
+        notificationService.send(USER, NotificationType.BILL, "标题A", "内容B", null);
         Map<String, Object> rec = latestSendRecord(USER);
         assertThat(String.valueOf(rec.get("content"))).isEqualTo("新模板:标题A|内容B");
 
@@ -140,7 +141,7 @@ class SmsDispatchApiTest {
     @Test
     @DisplayName("发送记录查询：按状态筛选、包含最近错误与次数字段")
     void recordsQuery() throws Exception {
-        notificationService.notify(USER, "ORDER", "工单已派单", "请保持电话畅通", 5L);
+        notificationService.send(USER, NotificationType.ORDER, "工单已派单", "请保持电话畅通", 5L);
 
         mockMvc.perform(get("/api/admin/sms/records").param("status", "SUCCESS").param("userId", String.valueOf(USER))
                         .header("Authorization", adminToken))

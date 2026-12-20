@@ -294,7 +294,7 @@ public class LeaseService {
                             + "join sys_user u on u.id = r.user_id where c.id = ?",
                     (rs, i) -> rs.getLong(1), contractId);
             if (!users.isEmpty()) {
-                notificationService.notify(users.get(0), "SYSTEM", title, content, bizId);
+                notificationService.send(users.get(0), NotificationType.SYSTEM, title, content, bizId);
             }
         } catch (Exception ex) {
             // 通知失败不阻断到期任务

@@ -1,5 +1,6 @@
 package com.pms.service.impl;
 
+import com.pms.service.NotificationType;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.dto.request.CreateReviewRequest;
@@ -81,7 +82,7 @@ public class ReviewServiceImpl implements ReviewService {
             // 触发卖家评分重算（同一事务内，flush 后可见新评价）
             sellerScoreService.recalculate(review.getWorkerId(), "评价提交");
             auditLogService.record(review.getReviewerId(), "REVIEW_CREATE", "repair_review:" + review.getId(), "order=" + orderId + ",rating=" + request.rating());
-            notificationService.notify(review.getWorkerId(), "ORDER", "收到新评价",
+            notificationService.send(review.getWorkerId(), NotificationType.ORDER, "收到新评价",
                     "工单 #" + orderId + " 收到 " + request.rating() + " 星评价", orderId);
             return response;
         } catch (DataIntegrityViolationException ex) {

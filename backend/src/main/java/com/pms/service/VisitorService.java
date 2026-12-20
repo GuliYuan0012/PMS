@@ -211,11 +211,10 @@ public class VisitorService {
                     "select user_id from resident where house_id = ? and status = 'ACTIVE'",
                     (rs, i) -> rs.getLong(1), houseId);
             boolean ok = "approve".equalsIgnoreCase(action);
-            for (Long uid : users) {
-                notificationService.notify(uid, "SYSTEM", ok ? "访客预约已通过" : "访客预约已拒绝",
-                        "访客 " + row.get("visitor_name") + " 的预约" + (ok ? "已通过审核，来访时间 " + row.get("visit_at") : "已被拒绝"),
-                        id);
-            }
+            notificationService.sendBatch(users, NotificationType.SYSTEM,
+                    ok ? "访客预约已通过" : "访客预约已拒绝",
+                    "访客 " + row.get("visitor_name") + " 的预约" + (ok ? "已通过审核，来访时间 " + row.get("visit_at") : "已被拒绝"),
+                    id);
         } catch (Exception ex) {
             // 通知失败不阻断审核
         }

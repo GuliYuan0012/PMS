@@ -175,9 +175,7 @@ public class BillAdminService {
                     "select user_id from resident where house_id = ? and role = 'OWNER' and status = 'ACTIVE'",
                     (rs, i) -> rs.getLong(1), houseId);
             String content = "房屋 " + house + " 账期 " + period + " 应缴 ¥" + (amount / 100.0) + "，请及时缴纳";
-            for (Long uid : owners) {
-                notificationService.notify(uid, "BILL", "新账单已出账", content, billId);
-            }
+            notificationService.sendBatch(owners, NotificationType.BILL, "新账单已出账", content, billId);
         } catch (Exception ex) {
             // 查询通知对象失败也不阻断出账
             auditLogService.record(ownershipChecker.currentUserId(), "BILL_NOTIFY_SKIP", "house:" + houseId, ex.getMessage());
