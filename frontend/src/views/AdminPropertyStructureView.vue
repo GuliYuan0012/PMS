@@ -8,16 +8,27 @@ import {
   importRooms, downloadRoomTemplate
 } from '@/api/property'
 import { label } from '@/utils/labels'
+import { useBreakpoint } from '@/composables/useBreakpoint'
+import AppIcon from '@/components/AppIcon.vue'
+import PropertyTree from '@/components/PropertyTree.vue'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
+import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
+import ListActions from '@/components/ListActions.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 
 const ROOM_TYPE = { RESIDENTIAL: '住宅', SHOP: '商铺', PARKING: '车位' }
-const ROOM_STATUS = { VACANT: '空置', OCCUPIED: '已入住', SOLD_UNOCCUPIED: '已售未入住', NORMAL: '已入住' }
 
+const { isMobile } = useBreakpoint()
 const loading = ref(false)
 const projects = ref([])
 const projectId = ref(null)
 const tree = ref([])
-const selected = ref({ type: '', raw: null })   // 选中的树节点
-const expandedKeys = ref([])
+const selected = ref(emptySelection())
+const treeDrawer = ref(false)
+
+function emptySelection() {
+  return { type: '', raw: null, key: '', path: null }
+}
 
 const treeData = computed(() => buildTree(tree.value))
 
@@ -25,15 +36,24 @@ function buildTree(nodes) {
   const out = []
   for (const p of nodes) {
     const pNode = {
-      key: `p-${p.projectId}`, type: 'project', label: p.projectName, raw: p, children: []
+      key: `p-${p.projectId}`, type: 'project', label: p.projectName, raw: p,
+      badge: `${(p.buildings || []).length} 栋`,
+      path: { project: p, building: null, unit: null },
+      children: []
     }
-    for (const b of p.buildings) {
+    for (const b of p.buildings || []) {
       const bNode = {
-        key: `b-${b.buildingId}`, type: 'building', label: b.name, raw: b, children: []
+        key: `b-${b.buildingId}`, type: 'building', label: b.name, raw: b,
+        badge: `${(b.units || []).length} 单元`,
+        path: { project: p, building: b, unit: null },
+        children: []
       }
-      for (const u of b.units) {
+      for (const u of b.units || []) {
         bNode.children.push({
-          key: `u-${u.unitId}`, type: 'unit', label: u.name, raw: u, children: []
+          key: `u-${u.unitId}`, type: 'unit', label: u.name, raw: u,
+          badge: `${(u.rooms || []).length} 间`,
+          path: { project: p, building: b, unit: u },
+          children: []
         })
       }
       pNode.children.push(bNode)
@@ -43,6 +63,53 @@ function buildTree(nodes) {
   return out
 }
 
+function findNodeByKey(nodes, key) {
+  for (const node of nodes || []) {
+    if (node.key === key) return node
+    const found = findNodeByKey(node.children, key)
+    if (found) return found
+  }
+  return null
+}
+
+const hasBuildings = computed(() => treeData.value.some((p) => (p.children || []).length > 0))
+const currentProject = computed(() => selected.value.path?.project || treeData.value[0]?.raw || null)
+const currentProjectLabel = computed(() => currentProject.value?.projectName || currentProject.value?.name || '小区')
+const selectedUnit = computed(() => (selected.value.type === 'unit' ? selected.value.raw : null))
+const selectedBuilding = computed(() => selected.value.path?.building || null)
+
+function selectNode(node) {
+  selected.value = { type: node.type, raw: node.raw, key: node.key, path: node.path }
+  if (isMobile.value) treeDrawer.value = false
+  if (node.type === 'unit') {
+    roomPage.value = 1
+    loadRooms()
+  } else {
+    rooms.value = []
+    roomTotal.value = 0
+  }
+}
+
+function onNodeClick(node) {
+  selectNode(node)
+}
+
+function onTreeSelect(node) {
+  selectNode(node)
+}
+
+function selectProjectRoot() {
+  const node = treeData.value[0]
+  if (node) selectNode(node)
+}
+
+function selectBuildingRoot() {
+  const b = selected.value.path?.building
+  if (!b) return
+  const node = findNodeByKey(treeData.value, `b-${b.buildingId}`)
+  if (node) selectNode(node)
+}
+
 // ---------------- 选中单元后的房间表 ----------------
 const rooms = ref([])
 const roomTotal = ref(0)
@@ -50,15 +117,13 @@ const roomPage = ref(1)
 const roomPageSize = ref(10)
 const roomsLoading = ref(false)
 
-const selectedUnit = computed(() => (selected.value.type === 'unit' ? selected.value.raw : null))
-
-function onNodeClick(node) {
-  selected.value = { type: node.type, raw: node.raw }
-  if (node.type === 'unit') {
-    roomPage.value = 1
-    loadRooms()
-  }
-}
+const roomColumns = [
+  { prop: 'roomNo', label: '房间号', width: 110, priority: 'high' },
+  { prop: 'area', label: '建筑面积(㎡)', width: 120, priority: 'high', align: 'right' },
+  { prop: 'layout', label: '户型', width: 110, priority: 'medium', formatter: (row) => row.layout || '—' },
+  { prop: 'roomType', label: '房屋类型', width: 100, priority: 'high', slot: 'roomType' },
+  { prop: 'status', label: '状态', width: 110, priority: 'high', slot: 'status' }
+]
 
 async function loadRooms() {
   if (!selectedUnit.value) return
@@ -70,6 +135,15 @@ async function loadRooms() {
   } finally {
     roomsLoading.value = false
   }
+}
+
+function onRoomPageChange({ page: nextPage, pageSize: nextSize }) {
+  roomPage.value = nextPage
+  if (nextSize && nextSize !== roomPageSize.value) {
+    roomPageSize.value = nextSize
+    roomPage.value = 1
+  }
+  loadRooms()
 }
 
 // ---------------- 数据加载 ----------------
@@ -86,16 +160,16 @@ async function loadTree() {
   loading.value = true
   try {
     tree.value = await getPropertyTree(projectId.value)
-    // 默认展开所有节点
-    expandedKeys.value = treeData.value.flatMap((p) => [
-      p.key,
-      ...(p.children || []).map((b) => b.key)
-    ])
-    if (selected.value.type === 'unit') {
-      // 刷新后如果选中的单元已不存在，清空选择
-      const exists = treeData.value.some((p) => (p.children || []).some((b) => (b.children || []).some((u) => u.raw.unitId === selected.value.raw.unitId)))
-      if (!exists) selected.value = { type: '', raw: null }
-      else loadRooms()
+    if (selected.value.key) {
+      const node = findNodeByKey(treeData.value, selected.value.key)
+      if (node) {
+        selected.value = { type: node.type, raw: node.raw, key: node.key, path: node.path }
+        if (node.type === 'unit') loadRooms()
+      } else {
+        selected.value = emptySelection()
+        rooms.value = []
+        roomTotal.value = 0
+      }
     }
   } finally {
     loading.value = false
@@ -103,8 +177,10 @@ async function loadTree() {
 }
 
 async function onProjectChange() {
-  selected.value = { type: '', raw: null }
+  selected.value = emptySelection()
   rooms.value = []
+  roomTotal.value = 0
+  treeDrawer.value = false
   await loadTree()
 }
 
@@ -123,7 +199,8 @@ function openCreateBuilding() {
   buildingDialog.value = true
 }
 
-function openEditBuilding(b) {
+function openEditBuilding(nodeOrBuilding) {
+  const b = nodeOrBuilding?.raw || nodeOrBuilding
   editingBuildingId.value = b.buildingId
   Object.assign(buildingForm, { name: b.name, floorCount: b.floorCount, unitCount: b.unitCount })
   buildingDialog.value = true
@@ -150,7 +227,8 @@ async function saveBuilding() {
   await loadTree()
 }
 
-async function removeBuilding(b) {
+async function removeBuilding(nodeOrBuilding) {
+  const b = nodeOrBuilding?.raw || nodeOrBuilding
   try {
     await ElMessageBox.confirm(`确认删除楼栋「${b.name}」？删除前会校验楼栋下是否仍有房间`, '删除确认', { type: 'warning' })
   } catch {
@@ -170,8 +248,9 @@ const unitDialog = ref(false)
 const unitBuildingId = ref(null)
 const unitName = ref('')
 
-function openCreateUnit(buildingNode) {
-  unitBuildingId.value = buildingNode.buildingId
+function openCreateUnit(nodeOrBuilding) {
+  const b = nodeOrBuilding?.raw || nodeOrBuilding
+  unitBuildingId.value = b.buildingId
   unitName.value = ''
   unitDialog.value = true
 }
@@ -187,18 +266,20 @@ async function saveUnit() {
   await loadTree()
 }
 
-async function removeUnit(unit) {
+async function removeUnit(nodeOrUnit) {
+  const u = nodeOrUnit?.raw || nodeOrUnit
   try {
-    await ElMessageBox.confirm(`确认删除单元「${unit.name}」？删除前会校验单元下是否仍有房间`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(`确认删除单元「${u.name}」？删除前会校验单元下是否仍有房间`, '删除确认', { type: 'warning' })
   } catch {
     return
   }
   try {
-    await deleteUnit(unit.unitId)
+    await deleteUnit(u.unitId)
     ElMessage.success('已删除')
-    if (selected.value.type === 'unit' && selected.value.raw.unitId === unit.unitId) {
-      selected.value = { type: '', raw: null }
+    if (selected.value.type === 'unit' && selected.value.raw.unitId === u.unitId) {
+      selected.value = emptySelection()
       rooms.value = []
+      roomTotal.value = 0
     }
     await loadTree()
   } catch (e) {
@@ -254,14 +335,6 @@ async function saveRoom() {
 
 async function removeRoom(row) {
   try {
-    await ElMessageBox.confirm(
-      `确认删除房间「${row.roomNo}」？\n若已绑定业主或存在未结清账单，将无法删除。`,
-      '删除确认', { type: 'warning' }
-    )
-  } catch {
-    return
-  }
-  try {
     await deleteRoom(row.roomId)
     ElMessage.success('已删除')
     if (rooms.value.length === 1 && roomPage.value > 1) roomPage.value -= 1
@@ -270,6 +343,21 @@ async function removeRoom(row) {
   } catch (e) {
     handleBizError(e)
   }
+}
+
+function roomActions(row) {
+  return [
+    { key: 'edit', label: '编辑', icon: 'edit' },
+    {
+      key: 'delete', label: '删除', icon: 'trash', type: 'danger',
+      confirm: `确认删除房间「${row.roomNo}」？若已绑定业主或存在未结清账单，将无法删除。`
+    }
+  ]
+}
+
+function onRoomAction(key, row) {
+  if (key === 'edit') openEditRoom(row)
+  else if (key === 'delete') removeRoom(row)
 }
 
 /** 把 42201 等业务码转成更友好的说明 */
@@ -290,6 +378,12 @@ const importDialog = ref(false)
 const importFile = ref(null)
 const importing = ref(false)
 const importResult = ref(null)
+const failureDialog = ref(false)
+
+const failureColumns = [
+  { prop: 'row', label: '行号', width: 80, priority: 'high' },
+  { prop: 'reason', label: '失败原因', minWidth: 200, priority: 'high' }
+]
 
 function openImport() {
   if (!selectedUnit.value) {
@@ -317,8 +411,16 @@ async function doImport() {
   importing.value = true
   try {
     importResult.value = await importRooms(selectedUnit.value.unitId, importFile.value)
-    ElMessage.success(`导入完成：成功 ${importResult.value.success} 条，失败 ${importResult.value.failed.length} 条`)
+    const failedCount = importResult.value.failed?.length || 0
+    importDialog.value = false
     await loadRooms()
+    await loadTree()
+    if (failedCount) {
+      ElMessage.warning(`导入完成：成功 ${importResult.value.success} 条，失败 ${failedCount} 条`)
+      failureDialog.value = true
+    } else {
+      ElMessage.success(`导入完成：成功 ${importResult.value.success} 条`)
+    }
   } finally {
     importing.value = false
   }
@@ -342,11 +444,11 @@ onMounted(async () => {
   <div class="page">
     <div class="page-head">
       <h2 class="page-title">房产结构</h2>
-      <p class="page-subtitle">小区 → 楼栋 → 单元 → 房间 的层级维护</p>
+      <p class="page-subtitle">小区 → 楼栋 → 单元 → 房间 的层级维护；左侧选单元，右侧管理房间</p>
     </div>
 
     <div class="toolbar">
-      <el-select v-model="projectId" placeholder="选择小区" style="width: 220px" @change="onProjectChange">
+      <el-select v-model="projectId" class="project-select" placeholder="选择小区" @change="onProjectChange">
         <el-option v-for="p in projects" :key="p.id" :label="p.name" :value="p.id" />
       </el-select>
       <el-button type="primary" @click="openCreateBuilding">新增楼栋</el-button>
@@ -354,93 +456,126 @@ onMounted(async () => {
       <el-button link type="primary" @click="onDownloadTemplate">下载导入模板</el-button>
     </div>
 
+    <!-- 移动端：树改为抽屉入口 -->
+    <div v-if="isMobile" class="mobile-tree-bar">
+      <el-button type="primary" plain @click="treeDrawer = true">
+        <AppIcon name="layers" :size="16" />
+        <span class="tree-trigger-text">选择楼栋 / 单元</span>
+      </el-button>
+      <span class="mobile-selected">
+        {{ selectedUnit ? selectedUnit.name : selectedBuilding ? selectedBuilding.name + ' 栋' : currentProjectLabel }}
+      </span>
+    </div>
+
     <div class="layout">
-      <!-- 左侧树 -->
-      <el-card class="tree-card" shadow="never" v-loading="loading">
-        <template #header>房产层级</template>
-        <el-empty v-if="!treeData.length" description="该小区暂无楼栋，请先新增楼栋" :image-size="60" />
-        <el-tree
-          v-else
-          :data="treeData"
-          node-key="key"
-          default-expand-all
-          highlight-current
-          :expand-on-click-node="false"
-          @node-click="onNodeClick"
-        >
-          <template #default="{ data }">
-            <div class="tree-node">
-              <span class="node-label">{{ data.type === 'unit' ? data.label : data.type === 'building' ? `${data.label} 栋` : data.label }}</span>
-              <span class="node-actions">
-                <template v-if="data.type === 'building'">
-                  <el-button size="small" link type="primary" @click.stop="openEditBuilding(data.raw)">编辑</el-button>
-                  <el-button size="small" link type="primary" @click.stop="openCreateUnit(data.raw)">+单元</el-button>
-                  <el-button size="small" link type="danger" @click.stop="removeBuilding(data.raw)">删除</el-button>
-                </template>
-                <template v-else-if="data.type === 'unit'">
-                  <el-button size="small" link type="danger" @click.stop="removeUnit(data.raw)">删除</el-button>
-                </template>
-                <template v-else>
-                  <el-button size="small" link type="primary" @click.stop="openCreateBuilding">+楼栋</el-button>
-                </template>
-              </span>
-            </div>
-          </template>
-        </el-tree>
+      <!-- 左侧树（桌面） -->
+      <el-card v-if="!isMobile" class="tree-card" shadow="never">
+        <template #header>
+          <div class="tree-card-head">
+            <span>房产层级</span>
+            <el-tag size="small" type="info" effect="plain">{{ treeData[0]?.children?.length || 0 }} 栋</el-tag>
+          </div>
+        </template>
+        <PropertyTree
+          :nodes="treeData"
+          :selected-key="selected.key"
+          :loading="loading"
+          @select="onNodeClick"
+          @create-building="openCreateBuilding"
+          @edit-building="openEditBuilding"
+          @delete-building="removeBuilding"
+          @create-unit="openCreateUnit"
+          @delete-unit="removeUnit"
+        />
       </el-card>
 
-      <!-- 右侧房间表 -->
+      <!-- 右侧房间 -->
       <el-card class="rooms-card" shadow="never">
         <template #header>
           <div class="rooms-head">
-            <span v-if="selectedUnit">{{ selectedUnit.name }} 的房间</span>
-            <span v-else class="muted">请在左侧选择一个单元</span>
-            <span class="grow" />
-            <el-button type="primary" size="small" :disabled="!selectedUnit" @click="openCreateRoom">新增房间</el-button>
+            <el-breadcrumb separator="/" class="rooms-crumb">
+              <el-breadcrumb-item>
+                <button
+                  type="button"
+                  class="crumb-link"
+                  :disabled="!currentProject"
+                  @click="selectProjectRoot"
+                >{{ currentProjectLabel }}</button>
+              </el-breadcrumb-item>
+              <el-breadcrumb-item v-if="selectedBuilding">
+                <button type="button" class="crumb-link" @click="selectBuildingRoot">
+                  {{ selectedBuilding.name }} 栋
+                </button>
+              </el-breadcrumb-item>
+              <el-breadcrumb-item v-if="selectedUnit">{{ selectedUnit.name }}</el-breadcrumb-item>
+            </el-breadcrumb>
+            <div class="grow" />
+            <el-button type="primary" size="small" :disabled="!selectedUnit" @click="openCreateRoom">
+              新增房间
+            </el-button>
             <el-button size="small" :disabled="!selectedUnit" @click="openImport">Excel 导入</el-button>
           </div>
         </template>
 
-        <el-empty v-if="!selectedUnit" description="选择单元后显示房间列表" :image-size="70" />
-        <template v-else>
-          <el-table v-loading="roomsLoading" :data="rooms" stripe empty-text="该单元暂无房间">
-            <el-table-column prop="roomNo" label="房间号" width="120" />
-            <el-table-column label="建筑面积(㎡)" width="130">
-              <template #default="{ row }">{{ row.area }}</template>
-            </el-table-column>
-            <el-table-column label="户型" min-width="120">
-              <template #default="{ row }">{{ row.layout || '—' }}</template>
-            </el-table-column>
-            <el-table-column label="房屋类型" width="110">
-              <template #default="{ row }">{{ label(ROOM_TYPE, row.roomType) }}</template>
-            </el-table-column>
-            <el-table-column label="状态" width="120">
-              <template #default="{ row }">
-                <el-tag :type="row.status === 'VACANT' ? 'info' : row.status === 'SOLD_UNOCCUPIED' ? 'warning' : 'success'" size="small">
-                  {{ label(ROOM_STATUS, row.status) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="140">
-              <template #default="{ row }">
-                <el-button type="primary" link @click="openEditRoom(row)">编辑</el-button>
-                <el-button type="danger" link @click="removeRoom(row)">删除</el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+        <el-empty
+          v-if="!selectedUnit"
+          :description="hasBuildings ? (isMobile ? '请点击上方选择单元查看房间' : '请选择单元查看房间') : '该小区暂无楼栋'"
+          :image-size="70"
+        >
+          <p class="empty-hint">
+            {{ hasBuildings ? (isMobile ? '点击「选择楼栋 / 单元」切换' : '在左侧房产层级中选择单元') : '先建楼栋，再建单元和房间' }}
+          </p>
+          <el-button v-if="!hasBuildings" type="primary" plain @click="openCreateBuilding">新增楼栋</el-button>
+        </el-empty>
 
-          <el-pagination
-            v-if="roomTotal > roomPageSize"
-            v-model:current-page="roomPage"
-            :page-size="roomPageSize"
-            :total="roomTotal"
-            layout="total, prev, pager, next"
-            style="margin-top: 14px"
-            @current-change="loadRooms"
-          />
-        </template>
+        <ResponsiveTable
+          v-else
+          :columns="roomColumns"
+          :data="rooms"
+          :loading="roomsLoading"
+          row-key="roomId"
+          empty-text="该单元暂无房间"
+          empty-hint="点击「新增房间」逐个创建，或使用「Excel 导入」批量导入"
+          :pagination="{ page: roomPage, pageSize: roomPageSize, total: roomTotal, pageSizes: [10, 20, 50] }"
+          :hide-on-single-page="true"
+          :actions-width="80"
+          @page-change="onRoomPageChange"
+        >
+          <template #roomType="{ row }">{{ label(ROOM_TYPE, row.roomType) }}</template>
+          <template #status="{ row }">
+            <StatusBadge module="ROOM" :status="row.status" size="sm" />
+          </template>
+          <template #actions="{ row }">
+            <ListActions :row="row" :actions="roomActions(row)" @action="onRoomAction" />
+          </template>
+          <template #empty-action>
+            <el-button type="primary" plain size="small" @click="openCreateRoom">新增房间</el-button>
+          </template>
+        </ResponsiveTable>
       </el-card>
     </div>
+
+    <!-- 移动端树抽屉 -->
+    <el-drawer
+      v-if="isMobile"
+      v-model="treeDrawer"
+      direction="ltr"
+      size="86%"
+      title="房产层级"
+      class="property-tree-drawer"
+    >
+      <PropertyTree
+        :nodes="treeData"
+        :selected-key="selected.key"
+        :loading="loading"
+        @select="onTreeSelect"
+        @create-building="openCreateBuilding"
+        @edit-building="openEditBuilding"
+        @delete-building="removeBuilding"
+        @create-unit="openCreateUnit"
+        @delete-unit="removeUnit"
+      />
+    </el-drawer>
 
     <!-- 楼栋弹窗 -->
     <el-dialog v-model="buildingDialog" :title="editingBuildingId ? '编辑楼栋' : '新增楼栋'" width="460px">
@@ -511,7 +646,7 @@ onMounted(async () => {
     <el-dialog v-model="importDialog" title="Excel 批量导入房间" width="520px">
       <p class="hint">
         模板列：房间号 / 建筑面积 / 户型 / 房屋类型（住宅、商铺、车位）/ 状态（空置、已入住、已售未入住）。
-        同一单元下房间号重复的行会失败，其余行正常导入。
+        同一单元下房间号重复或格式不合法的行会失败，其余行正常导入；失败行将在导入后以明细弹窗展示。
         <el-button link type="primary" @click="onDownloadTemplate">下载模板</el-button>
       </p>
       <el-upload
@@ -524,45 +659,88 @@ onMounted(async () => {
       >
         <div class="el-upload__text">把 Excel 拖到这里，或 <em>点击选择文件</em></div>
       </el-upload>
-
-      <template v-if="importResult">
-        <el-alert
-          :closable="false"
-          :type="importResult.failed.length ? 'warning' : 'success'"
-          show-icon
-          style="margin-top: 14px"
-          :title="`共 ${importResult.total} 行：成功 ${importResult.success} 条，失败 ${importResult.failed.length} 条`"
-        />
-        <el-table v-if="importResult.failed.length" :data="importResult.failed" size="small" style="margin-top: 10px">
-          <el-table-column prop="row" label="行号" width="80" />
-          <el-table-column prop="reason" label="失败原因" />
-        </el-table>
-      </template>
-
       <template #footer>
         <el-button @click="importDialog = false">关闭</el-button>
         <el-button type="primary" :loading="importing" @click="doImport">开始导入</el-button>
       </template>
     </el-dialog>
+
+    <!-- 导入失败明细（手机底部抽屉 / PC 居中弹窗） -->
+    <ResponsiveSheet v-model="failureDialog" title="导入失败明细" width="560px" drawer-size="78%">
+      <el-alert
+        v-if="importResult"
+        :closable="false"
+        :type="importResult.failed?.length ? 'warning' : 'success'"
+        show-icon
+        :title="`共 ${importResult.total} 行：成功 ${importResult.success} 条，失败 ${importResult.failed?.length || 0} 条`"
+      />
+      <ResponsiveTable
+        class="failure-table"
+        :columns="failureColumns"
+        :data="importResult?.failed || []"
+        row-key="row"
+        empty-text="没有失败明细"
+        :actions-column="false"
+      />
+      <template #footer>
+        <el-button type="primary" @click="failureDialog = false">知道了</el-button>
+      </template>
+    </ResponsiveSheet>
   </div>
 </template>
 
 <style scoped>
-.page { display: flex; flex-direction: column; gap: 16px; }
-.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.layout { display: flex; gap: 16px; align-items: flex-start; }
+.page { display: flex; flex-direction: column; gap: var(--pms-spacing-16); }
+.toolbar { display: flex; gap: var(--pms-spacing-8); align-items: center; flex-wrap: wrap; }
+.project-select { width: 220px; }
+.tree-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--pms-spacing-8); }
+.layout { display: flex; gap: var(--pms-spacing-16); align-items: flex-start; }
 .tree-card { width: 320px; flex: 0 0 320px; }
 .rooms-card { flex: 1; min-width: 0; }
-.tree-node { display: flex; align-items: center; width: 100%; }
-.node-label { flex: 1; }
-.node-actions { display: none; gap: 2px; }
-.tree-node:hover .node-actions { display: inline-flex; }
-.rooms-head { display: flex; align-items: center; gap: 10px; }
+.rooms-head { display: flex; align-items: center; gap: var(--pms-spacing-8); flex-wrap: wrap; }
+.rooms-crumb { min-width: 0; }
+.crumb-link {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: var(--pms-color-text-secondary);
+  font-size: var(--pms-font-size-14);
+  cursor: pointer;
+}
+.crumb-link:hover:not(:disabled) { color: var(--pms-color-primary); }
+.crumb-link:disabled { cursor: default; color: var(--pms-color-text-placeholder); }
 .grow { flex: 1; }
-.muted { color: var(--pms-muted); }
-.hint { color: var(--pms-muted); font-size: 12px; line-height: 1.7; margin: 0 0 12px; }
+.empty-hint {
+  margin: 0 0 var(--pms-spacing-8);
+  color: var(--pms-color-text-muted);
+  font-size: var(--pms-font-size-12);
+}
+.mobile-tree-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--pms-spacing-8);
+  flex-wrap: wrap;
+}
+.mobile-selected {
+  color: var(--pms-color-text-muted);
+  font-size: var(--pms-font-size-12);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.tree-trigger-text { margin-left: var(--pms-spacing-4); }
+.hint { color: var(--pms-color-text-muted); font-size: var(--pms-font-size-12); line-height: 1.7; margin: 0 0 var(--pms-spacing-12); }
+.failure-table { margin-top: var(--pms-spacing-12); }
 @media (max-width: 900px) {
   .layout { flex-direction: column; }
   .tree-card { width: 100%; flex: 1 1 auto; }
+}
+@media (max-width: 767.98px) {
+  .project-select { width: 100%; }
+  .toolbar :deep(.el-button) { flex: 0 0 auto; }
+  .rooms-head { align-items: flex-start; }
+  .rooms-crumb { width: 100%; }
+  .rooms-head :deep(.el-button) { flex: 1; }
 }
 </style>

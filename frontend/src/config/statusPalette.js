@@ -16,7 +16,8 @@ export const STATUS_MODULES = Object.freeze({
   DEVICE: '设备',
   PROJECT: '小区',
   USER: '用户',
-  LOGIN_RESULT: '登录结果'
+  LOGIN_RESULT: '登录结果',
+  ROOM: '房间'
 })
 
 export const STATUS_PALETTES = Object.freeze({
@@ -108,6 +109,13 @@ export const STATUS_PALETTES = Object.freeze({
     SUCCESS: { label: '成功', tone: 'success' },
     FAIL: { label: '失败', tone: 'danger' },
     LOCKED: { label: '锁定', tone: 'warning' }
+  }),
+  // 房间
+  ROOM: Object.freeze({
+    VACANT: { label: '空置', tone: 'neutral' },
+    OCCUPIED: { label: '已入住', tone: 'success' },
+    SOLD_UNOCCUPIED: { label: '已售未入住', tone: 'warning' },
+    NORMAL: { label: '已入住', tone: 'success' }
   }),
   // 设备
   DEVICE: Object.freeze({
