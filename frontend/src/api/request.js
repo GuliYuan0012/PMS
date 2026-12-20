@@ -2,6 +2,7 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import { resolveErrorMessage } from '@/config/errorCodes'
 import { beginRequest, endRequest } from '@/composables/useRequestLoading'
+import { mobileReadonly } from '@/utils/pageMode'
 
 export const TOKEN_KEY = 'pms_token'
 export const USER_KEY = 'pms_user'
@@ -72,6 +73,15 @@ const request = axios.create({
 })
 
 request.interceptors.request.use((config) => {
+  // 管理页手机端只读模式：拦截所有写请求（读请求照常）
+  const method = String(config.method || 'get').toLowerCase()
+  if (MUTATION_METHODS.has(method) && mobileReadonly.value) {
+    const err = new Error('MOBILE_READONLY')
+    err.isMobileReadonlyBlocked = true
+    err.config = config
+    return Promise.reject(err)
+  }
+
   const token = localStorage.getItem(TOKEN_KEY)
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
@@ -124,6 +134,16 @@ request.interceptors.response.use(
     return body.data
   },
   (error) => {
+    if (error.isMobileReadonlyBlocked) {
+      ElMessage({
+        type: 'info',
+        message: '当前页面在手机端仅支持查看，建议使用 PC 操作',
+        grouping: true,
+        duration: 2400,
+        showClose: true
+      })
+      return Promise.reject(error)
+    }
     if (error.isDuplicateSubmit) {
       notifyInfo('操作正在处理中，请勿重复提交')
       return Promise.reject(error)

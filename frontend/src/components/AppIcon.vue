@@ -42,6 +42,7 @@ const ICONS = {
   'trend-flat': ['M4 12h16'],
   'chevron-right': ['M9 6l6 6-6 6'],
   bulb: ['M9 18h6', 'M10 22h4', 'M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z'],
+  monitor: ['M3 4h18v12H3Z', 'M8 20h8', 'M12 16v4'],
   dot: ['M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z']
 }
 </script>

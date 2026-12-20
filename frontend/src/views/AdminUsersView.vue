@@ -71,9 +71,13 @@ function onPageChange({ page: nextPage, pageSize: nextSize }) {
 
 async function toggle(row) {
   const next = row.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
-  await request.patch(`/admin/users/${row.id}/status`, { status: next })
-  ElMessage.success('已更新')
-  load()
+  try {
+    await request.patch(`/admin/users/${row.id}/status`, { status: next })
+    ElMessage.success('已更新')
+    load()
+  } catch {
+    // 错误/只读拦截由全局拦截器提示
+  }
 }
 
 function onUserAction(key, row) {

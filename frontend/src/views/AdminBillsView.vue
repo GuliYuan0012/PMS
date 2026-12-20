@@ -8,6 +8,7 @@ import { formatDateTime, formatMoney } from '@/utils/format'
 import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 
 const loading = ref(false)
 const list = ref([])
@@ -100,8 +101,7 @@ function rowActions(row) {
   if (row.status !== 'SUCCESS') return []
   return [
     { key: 'confirm', label: '确认收款', icon: 'check', type: 'success', confirm: `确认已收到该笔 ${formatMoney(row.amountFen)} 的款项？` },
-    // 驳回需要填写理由，弹窗提交本身即二次确认，这里不再叠加确认框
-    { key: 'reject', label: '驳回', icon: 'x', type: 'danger', confirm: false }
+    { key: 'reject', label: '驳回', icon: 'x', type: 'danger', confirm: `确认驳回该笔 ${formatMoney(row.amountFen)} 的缴费？确认后需填写驳回理由` }
   ]
 }
 
@@ -140,7 +140,7 @@ onMounted(load)
     </template>
   </ListPage>
 
-  <el-dialog v-model="genDialog" title="批量出账" width="420px">
+  <ResponsiveSheet v-model="genDialog" title="批量出账" width="420px" drawer-size="66%">
     <el-form label-width="90px">
       <el-form-item label="账期">
         <el-input v-model="genForm.period" placeholder="YYYY-MM" />
@@ -155,15 +155,15 @@ onMounted(load)
       <el-button @click="genDialog = false">取消</el-button>
       <el-button type="primary" @click="doGenerate">生成账单</el-button>
     </template>
-  </el-dialog>
+  </ResponsiveSheet>
 
-  <el-dialog v-model="dialog" title="驳回缴费" width="420px">
+  <ResponsiveSheet v-model="dialog" title="驳回缴费" width="420px" drawer-size="62%">
     <el-input v-model="reason" type="textarea" :rows="3" placeholder="请输入驳回理由" />
     <template #footer>
       <el-button @click="dialog = false">取消</el-button>
       <el-button type="primary" @click="submitReject">确定</el-button>
     </template>
-  </el-dialog>
+  </ResponsiveSheet>
 </template>
 
 <style scoped>

@@ -6,6 +6,7 @@ import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { formatDateTime } from '@/utils/format'
+import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 
 const loading = ref(false)
 const list = ref([])
@@ -177,7 +178,7 @@ onMounted(load)
     </template>
   </ListPage>
 
-  <el-dialog v-model="verifyDialog" title="门岗核验预约码" width="420px">
+  <ResponsiveSheet v-model="verifyDialog" title="门岗核验预约码" width="420px" drawer-size="64%">
     <el-form label-width="80px">
       <el-form-item label="预约码">
         <el-input v-model="verifyCode" maxlength="6" placeholder="6 位数字" @keyup.enter="doVerify" />
@@ -194,7 +195,7 @@ onMounted(load)
       <el-button @click="verifyDialog = false">关闭</el-button>
       <el-button type="primary" :loading="verifying" @click="doVerify">核验并标记到访</el-button>
     </template>
-  </el-dialog>
+  </ResponsiveSheet>
 </template>
 
 <style scoped>

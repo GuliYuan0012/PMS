@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watch, ref } from 'vue'
+import { computed, watch, ref, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useBreakpoint } from '@/composables/useBreakpoint'
@@ -8,6 +8,8 @@ import MobileTabBar from '@/components/MobileTabBar.vue'
 import AppSidebar from '@/components/AppSidebar.vue'
 import GlobalLoadingBar from '@/components/GlobalLoadingBar.vue'
 import RouteProgressBar from '@/components/RouteProgressBar.vue'
+import MobileReadonlyNotice from '@/components/MobileReadonlyNotice.vue'
+import { isMobileReadonlyRoute, setMobileReadonly } from '@/utils/pageMode'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -26,6 +28,13 @@ const MOBILE_TAB_PATHS = ['/orders', '/my/bills', '/messages', '/me/profile']
 const showMobileTab = computed(() =>
   auth.isLoggedIn && auth.role === 'RESIDENT' && isMobile.value && MOBILE_TAB_PATHS.includes(route.path))
 
+const readonlyMode = computed(() =>
+  isMobileReadonlyRoute(route.path, auth.role, isMobile.value))
+
+watchEffect(() => {
+  setMobileReadonly(readonlyMode.value)
+})
+
 const shellClass = computed(() => ({
   'layout-mobile': isMobile.value,
   'layout-tablet': isTablet.value,
@@ -41,7 +50,11 @@ const shellClass = computed(() => ({
     <div class="app-body">
       <!-- ≥992 常驻侧栏；768~991 折叠图标栏；<768 使用抽屉 -->
       <AppSidebar v-if="auth.isLoggedIn && !isMobile" :collapsed="isTablet" />
-      <main class="app-main" :class="{ 'is-single-column': isMobile, 'has-mobile-tab': showMobileTab }">
+      <main
+        class="app-main"
+        :class="{ 'is-single-column': isMobile, 'has-mobile-tab': showMobileTab, 'is-mobile-readonly': readonlyMode }"
+      >
+        <MobileReadonlyNotice v-if="readonlyMode" />
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <component :is="Component" />

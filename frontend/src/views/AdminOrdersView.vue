@@ -7,6 +7,7 @@ import { formatDateTime } from '@/utils/format'
 import ListPage from '@/components/ListPage.vue'
 import ListActions from '@/components/ListActions.vue'
 import ResponsiveBatchActions from '@/components/ResponsiveBatchActions.vue'
+import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 
 const loading = ref(false)
 const list = ref([])
@@ -108,10 +109,13 @@ async function submit() {
   load()
 }
 
-function rowActions() {
+function rowActions(row) {
   return [
     { key: 'approve', label: '通过派单', icon: 'check', type: 'success', confirm: false },
-    { key: 'reject', label: '驳回', icon: 'x', type: 'danger', confirm: false }
+    {
+      key: 'reject', label: '驳回', icon: 'x', type: 'danger',
+      confirm: `确认驳回工单 #${row.id}？确认后需填写驳回理由`
+    }
   ]
 }
 
@@ -230,11 +234,11 @@ onMounted(load)
       </el-tag>
     </template>
     <template #row-actions="{ row }">
-      <ListActions :row="row" :actions="rowActions()" @action="onRowAction" />
+      <ListActions :row="row" :actions="rowActions(row)" @action="onRowAction" />
     </template>
   </ListPage>
 
-  <el-dialog v-model="dialog" :title="mode === 'approve' ? '审核通过并派单' : '驳回工单'" width="440px">
+  <ResponsiveSheet v-model="dialog" :title="mode === 'approve' ? '审核通过并派单' : '驳回工单'" width="440px" drawer-size="68%">
     <el-form label-width="90px">
       <template v-if="mode === 'approve'">
         <el-form-item label="维修工ID">
@@ -251,5 +255,5 @@ onMounted(load)
       <el-button @click="dialog = false">取消</el-button>
       <el-button type="primary" @click="submit">确定</el-button>
     </template>
-  </el-dialog>
+  </ResponsiveSheet>
 </template>
