@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.security.OwnershipChecker;
 import com.pms.common.ErrorCode;
@@ -34,9 +35,9 @@ public class RankingConfigService {
     }
 
     /** 手动触发全量重算（运维/演示用）。 */
+    @Audit(module = "ranking", action = "RANKING_RECALCULATE", target = "ranking_config", idParam = -2)
     public void recalculateAll() {
         scoreService.recalculateAll();
-        auditLogService.record(ownershipChecker.currentUserId(), "RANKING_RECALCULATE", "ranking_config", "手动触发全量重算");
     }
 
     public Map<String, String> list() {
@@ -52,6 +53,7 @@ public class RankingConfigService {
      * 更新五维权重：和必须为 1（容差 1e-6），写审计日志并触发全量重算。
      */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "ranking", action = "RANKING_CONFIG_UPDATE", target = "ranking_config", idParam = -2)
     public Map<String, String> update(double[] weights, Long actorId) {
         double sum = 0;
         for (double w : weights) {
@@ -75,7 +77,6 @@ public class RankingConfigService {
         }
         detail.append('}');
 
-        auditLogService.record(actorId, "RANKING_CONFIG_UPDATE", "ranking_config", detail.toString());
 
         scoreService.recalculateAll();
         return list();

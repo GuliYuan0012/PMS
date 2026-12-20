@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.security.UserPrincipal;
 import com.pms.service.NotificationService;
@@ -47,6 +48,7 @@ public class NotificationController {
         return ApiResponse.ok(Map.of("count", service.unreadCount(principal.userId())));
     }
 
+    @Audit(module = "notification", action = "NOTIFICATION_READ", target = "notification", idParam = 0)
     @PostMapping("/{id}/read")
     @PreAuthorize("hasAuthority('notification:read')")
     public ApiResponse<Map<String, Object>> read(@AuthenticationPrincipal UserPrincipal principal,
@@ -54,12 +56,14 @@ public class NotificationController {
         return ApiResponse.ok(service.markRead(principal.userId(), id));
     }
 
+    @Audit(module = "notification", action = "NOTIFICATION_READ_ALL", target = "notification", idParam = -2)
     @PostMapping("/read-all")
     @PreAuthorize("hasAuthority('notification:read')")
     public ApiResponse<Map<String, Object>> readAll(@AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.ok(service.readAll(principal.userId()));
     }
 
+    @Audit(module = "notification", action = "NOTIFICATION_READ_BATCH", target = "notification", idParam = -2)
     @PostMapping("/read-batch")
     @PreAuthorize("hasAuthority('notification:read')")
     public ApiResponse<Map<String, Object>> readBatch(@AuthenticationPrincipal UserPrincipal principal,

@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.ExcelExportUtil;
 import com.pms.dto.request.RejectRequest;
@@ -54,6 +55,7 @@ public class AdminPaymentController {
     /** 缴费流水导出（分批流式 xlsx，文件名含时间戳）。 */
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('bill:read_all')")
+    @Audit(module = "export", action = "EXPORT_PAYMENTS", target = "payments", idParam = -2)
     public void export(@RequestParam(required = false) String status,
                        @RequestParam(required = false) String period,
                        @RequestParam(required = false) Long houseId,
@@ -62,7 +64,5 @@ public class AdminPaymentController {
                 "金额(元)", "状态", "支付时间", "创建时间"};
         int rows = ExcelExportUtil.export(response, "payments", "缴费流水", headers,
                 (offset, limit) -> exportService.paymentRows(status, period, houseId, offset, limit));
-        auditLogService.record(ownershipChecker.currentUserId(), "EXPORT_PAYMENTS", "payments",
-                "rows=" + rows + ",status=" + status + ",period=" + period + ",houseId=" + houseId);
     }
 }

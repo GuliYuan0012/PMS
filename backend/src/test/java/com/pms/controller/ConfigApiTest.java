@@ -107,7 +107,8 @@ class ConfigApiTest {
         assertThat(audits).isEqualTo(1);
         String detail = jdbc.queryForObject(
                 "select detail_json from audit_logs where action = 'CONFIG_UPDATE' order by id desc limit 1", String.class);
-        assertThat(detail).contains("valueChanged=true");
+        assertThat(detail).contains("params: key=security.login.max-failures").contains("success: true")
+                .contains("configValue=***");
 
         // 不传值 = 保持不变
         mockMvc.perform(put("/api/admin/configs/security.login.max-failures").header("Authorization", adminToken)

@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
@@ -47,6 +48,7 @@ public class VisitorService {
 
     /** 业主为本人有效房屋发起访客预约，返回带 6 位预约码的记录。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "visitor", action = "VISITOR_REGISTER", target = "visitor")
     public Map<String, Object> register(Long houseId, String visitorName, String visitorPhone, LocalDateTime visitAt) {
         Long userId = ownershipChecker.currentUserId();
         if (houseId == null) {
@@ -84,12 +86,12 @@ public class VisitorService {
                 houseId, visitorName.trim(), visitorPhone.trim(), passCode, visitAt, userId);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
         flowEngine.transition("VISITOR", id, "", "REGISTER", "访客预约");
-        auditLogService.record(userId, "VISITOR_REGISTER", "visitor:" + id, visitorName.trim());
         return detail(id);
     }
 
     /** 修改预约（仅 REGISTERED 状态、本人房屋），不可改预约码。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "visitor", action = "VISITOR_UPDATE", target = "visitor")
     public Map<String, Object> update(Long id, String visitorName, String visitorPhone, LocalDateTime visitAt) {
         Map<String, Object> row = requireOwned(id);
         if (!"REGISTERED".equals(row.get("status"))) {
@@ -116,18 +118,17 @@ public class VisitorService {
         }
         jdbc.update("update visitor set visitor_name = ?, visitor_phone = ?, visit_at = ? where id = ?",
                 visitorName.trim(), visitorPhone.trim(), visitAt, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "VISITOR_UPDATE", "visitor:" + id, visitorName.trim());
         return detail(id);
     }
 
     /** 业主撤销未审核的预约（软状态改为 REJECTED 由业主操作）。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "visitor", action = "VISITOR_CANCEL", target = "visitor")
     public void cancel(Long id) {
         Map<String, Object> row = requireOwned(id);
         String to = flowEngine.transition("VISITOR", id, String.valueOf(row.get("status")), "CANCEL", "住户取消预约");
         jdbc.update("update visitor set status = ?, operator_id = ? where id = ?",
                 to, ownershipChecker.currentUserId(), id);
-        auditLogService.record(ownershipChecker.currentUserId(), "VISITOR_CANCEL", "visitor:" + id, "");
     }
 
     /** 业主查看自己名下房屋的访客记录。 */
@@ -225,6 +226,7 @@ public class VisitorService {
 
     /** 按预约码查状态并标记已到访（APPROVED → ENTERED）。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "visitor", action = "VISITOR_VERIFY", target = "visitor")
     public Map<String, Object> verify(String passCode) {
         if (passCode == null || passCode.isBlank()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "请输入预约码");
@@ -240,7 +242,6 @@ public class VisitorService {
         Long id = ((Number) row.get("id")).longValue();
         String to = flowEngine.transition("VISITOR", id, status, "ENTER", "核验入场");
         jdbc.update("update visitor set status = ?, operator_id = ? where id = ?", to, ownershipChecker.currentUserId(), id);
-        auditLogService.record(ownershipChecker.currentUserId(), "VISITOR_VERIFY", "visitor:" + id, "ENTERED");
         return detail(id);
     }
 

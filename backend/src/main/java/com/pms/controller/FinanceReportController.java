@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.ExcelExportUtil;
 import com.pms.security.OwnershipChecker;
@@ -42,6 +43,7 @@ public class FinanceReportController {
     /** 导出报表（多工作表 xlsx，文件名含时间戳，写 EXPORT_FINANCE_REPORT 审计）。 */
     @GetMapping("/report/export")
     @PreAuthorize("hasAuthority('finance:export')")
+    @Audit(module = "export", action = "EXPORT_FINANCE_REPORT", target = "finance_report", idParam = -2)
     public void export(@RequestParam(required = false) Long projectId,
                        @RequestParam(required = false) String startMonth,
                        @RequestParam(required = false) String endMonth,
@@ -49,7 +51,5 @@ public class FinanceReportController {
         List<ExcelExportUtil.SheetData> sheets = service.exportSheets(projectId, startMonth, endMonth);
         int rows = ExcelExportUtil.exportSheets(response, "finance-report", sheets);
         Map<String, Object> range = Map.of();
-        auditLogService.record(ownershipChecker.currentUserId(), "EXPORT_FINANCE_REPORT", "finance_report",
-                "rows=" + rows + ",startMonth=" + startMonth + ",endMonth=" + endMonth + ",projectId=" + projectId);
     }
 }

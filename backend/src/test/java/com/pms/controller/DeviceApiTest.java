@@ -179,7 +179,7 @@ class DeviceApiTest {
         String detail = jdbc.queryForObject(
                 "select detail_json from audit_logs where action = 'DEVICE_STATUS_CHANGE' and target = ? order by id desc limit 1",
                 String.class, "device:" + id);
-        assertThat(detail).contains("from=NORMAL").contains("to=REPAIRING");
+        assertThat(detail).contains("params: id=" + id).contains("status=REPAIRING").contains("success: true");
 
         mockMvc.perform(patch("/api/admin/devices/" + id + "/status").header("Authorization", adminToken)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"SCRAPPED\"}"))

@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.dto.response.PropertyTreeResponse;
 import com.pms.service.PropertyStructureService;
@@ -134,6 +135,7 @@ public class PropertyStructureController {
     /** 房间批量导入（Excel）。 */
     @PostMapping("/rooms/import")
     @PreAuthorize("hasAuthority('house:manage')")
+    @Audit(module = "property", action = "ROOM_IMPORT", target = "unit", idParam = 0)
     public ApiResponse<Map<String, Object>> importRooms(@RequestParam Long unitId,
                                                         @RequestParam("file") MultipartFile file) {
         return ApiResponse.ok(importService.importRooms(unitId, file));

@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.dto.request.ProjectRequest;
@@ -51,6 +52,7 @@ public class ProjectAdminService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "project", action = "PROJECT_CREATE", target = "project")
     public ProjectResponse create(ProjectRequest request) {
         String name = request.name().trim();
         if (projectRepository.findByNameAndDeletedFalse(name).isPresent()) {
@@ -68,11 +70,11 @@ public class ProjectAdminService {
         p.setDeleted(false);
         Project saved = projectRepository.saveAndFlush(p);
         entityManager.refresh(saved);
-        auditLogService.record(ownershipChecker.currentUserId(), "PROJECT_CREATE", "project:" + saved.getId(), saved.getName());
         return ProjectResponse.of(saved);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "project", action = "PROJECT_UPDATE", target = "project")
     public ProjectResponse update(Long id, ProjectRequest request) {
         Project p = projectRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND, "小区不存在"));
@@ -92,12 +94,12 @@ public class ProjectAdminService {
         p.setStatus(validStatus(request.status()));
         Project saved = projectRepository.saveAndFlush(p);
         entityManager.refresh(saved);
-        auditLogService.record(ownershipChecker.currentUserId(), "PROJECT_UPDATE", "project:" + id, saved.getName());
         return ProjectResponse.of(saved);
     }
 
     /** 软删除：先校验是否有关联楼栋。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "project", action = "PROJECT_DELETE", target = "project")
     public void delete(Long id) {
         Project p = projectRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND, "小区不存在"));
@@ -116,7 +118,6 @@ public class ProjectAdminService {
         p.setDeleted(true);
         // flush：同事务内后续 JdbcTemplate 查询（如存在性校验/测试断言）才能看到软删除
         projectRepository.saveAndFlush(p);
-        auditLogService.record(ownershipChecker.currentUserId(), "PROJECT_DELETE", "project:" + id, p.getName());
     }
 
     private String validStatus(String status) {

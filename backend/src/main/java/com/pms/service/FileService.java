@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.OwnershipChecker;
@@ -74,6 +75,7 @@ public class FileService {
     // ---------------- 统一上传入口 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "attachment", action = "ATTACHMENT_UPLOAD", target = "attachment")
     public Map<String, Object> upload(MultipartFile file, String businessType, Long businessId) {
         String type = normBusinessType(businessType);
         if (businessId == null) {
@@ -91,8 +93,6 @@ public class FileService {
                         + "values (?, ?, ?, ?, ?, ?, ?)",
                 type, businessId, original, saved.url(), saved.contentType(), saved.size(), userId);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(userId, "ATTACHMENT_UPLOAD", "attachment:" + id,
-                "biz=" + type + ":" + businessId + ",file=" + original);
         return detail(id);
     }
 
@@ -176,6 +176,7 @@ public class FileService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "attachment", action = "ATTACHMENT_DELETE", target = "attachment")
     public void delete(Long id) {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select id, biz_type, biz_id, uploader_id from attachment where id = ? and is_deleted = 0", id);
@@ -199,8 +200,6 @@ public class FileService {
             assertBizAccess(bizType, bizId, userId);
         }
         jdbc.update("update attachment set is_deleted = 1, deleted_at = now(), deleted_by = ? where id = ?", userId, id);
-        auditLogService.record(userId, "ATTACHMENT_DELETE", "attachment:" + id,
-                "biz=" + bizType + ":" + bizId + ",soft=true");
     }
 
     /**

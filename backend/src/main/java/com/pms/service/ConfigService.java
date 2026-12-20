@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.config.ConfigCrypto;
@@ -138,13 +139,14 @@ public class ConfigService {
         return out;
     }
 
+    @Audit(module = "config", action = "CONFIG_CREATE", target = "sys_config", idParam = 0)
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> create(String key, String value, String description, Boolean encrypted, Long actorId) {
+    public Map<String, Object> create(String key, String configValue, String description, Boolean encrypted, Long actorId) {
         String k = (key == null) ? "" : key.trim();
         if (!k.matches("[a-zA-Z][a-zA-Z0-9._-]{1,99}")) {
             throw new BizException(ErrorCode.PARAM_INVALID, "配置键只能由字母/数字/._- 组成，且以字母开头（2~100 位）");
         }
-        if (value == null || value.isBlank()) {
+        if (configValue == null || configValue.isBlank()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "配置值不能为空");
         }
         Integer exists = jdbc.queryForObject(
@@ -153,16 +155,16 @@ public class ConfigService {
             throw new BizException(ErrorCode.DUPLICATE_SUBMIT, "配置键已存在：" + k);
         }
         boolean enc = Boolean.TRUE.equals(encrypted);
-        String stored = enc ? crypto.encrypt(value) : value;
+        String stored = enc ? crypto.encrypt(configValue) : configValue;
         jdbc.update("insert into sys_config (config_key, config_value, description, encrypted, updated_by) "
                 + "values (?, ?, ?, ?, ?)", k, stored, blankToNull(description), enc ? 1 : 0, actorId);
-        cache.put(k, value);
-        audit(actorId, "CONFIG_CREATE", k, "encrypted=" + enc + ",valueChanged=true");
+        cache.put(k, configValue);
         return adminItem(k);
     }
 
+    @Audit(module = "config", action = "CONFIG_UPDATE", target = "sys_config", idParam = 0)
     @Transactional(rollbackFor = Exception.class)
-    public Map<String, Object> update(String key, String value, String description, Boolean encrypted, Long actorId) {
+    public Map<String, Object> update(String key, String configValue, String description, Boolean encrypted, Long actorId) {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select config_key, config_value, encrypted, description from sys_config where config_key = ?", key);
         if (rows.isEmpty()) {
@@ -173,9 +175,9 @@ public class ConfigService {
         String oldStored = String.valueOf(old.get("config_value"));
         String oldPlain = oldEnc ? crypto.decrypt(oldStored) : oldStored;
         boolean newEnc = encrypted == null ? oldEnc : encrypted;
-        // value 为空或等于掩码表示“不修改值”（加密项在页面上回显掩码）
-        boolean keepValue = value == null || value.isBlank() || MASK.equals(value);
-        String newPlain = keepValue ? oldPlain : value;
+        // 配置值为空或等于掩码表示“不修改值”（加密项在页面上回显掩码）
+        boolean keepValue = configValue == null || configValue.isBlank() || MASK.equals(configValue);
+        String newPlain = keepValue ? oldPlain : configValue;
         String newStored = newEnc ? crypto.encrypt(newPlain) : newPlain;
         String newDesc = description != null && !description.isBlank() ? description.trim()
                 : (old.get("description") == null ? null : String.valueOf(old.get("description")));
@@ -183,10 +185,6 @@ public class ConfigService {
                 + "updated_at = now() where config_key = ?", newStored, newDesc, newEnc ? 1 : 0, actorId, key);
         // 修改即时生效：直接刷新缓存
         cache.put(key, newPlain);
-        audit(actorId, "CONFIG_UPDATE", key,
-                "encrypted=" + newEnc + ",valueChanged=" + !newPlain.equals(oldPlain) + ",descriptionChanged="
-                        + !java.util.Objects.equals(newDesc, old.get("description") == null ? null
-                        : String.valueOf(old.get("description"))));
         return adminItem(key);
     }
 
@@ -216,16 +214,6 @@ public class ConfigService {
         return item;
     }
 
-    private void audit(Long actorId, String action, String key, String detail) {
-        try {
-            // 复用审计表；直接写库避免与 AuditLogService 形成额外耦合
-            jdbc.update("insert into audit_logs (actor_id, action, target, detail_json) values (?, ?, ?, ?)",
-                    actorId == null ? 0L : actorId, action, "sys_config:" + key,
-                    "{\"note\":\"" + detail.replace("\"", "'") + "\"}");
-        } catch (Exception e) {
-            log.warn("写配置审计失败（已忽略）: key={}, err={}", key, e.getMessage());
-        }
-    }
 
     /** MySQL TINYINT(1) 在 JDBC 里可能返回 Boolean 或数字，统一处理。 */
     private boolean isEncrypted(Object v) {

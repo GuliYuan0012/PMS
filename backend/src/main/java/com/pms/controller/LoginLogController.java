@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.ExcelExportUtil;
 import com.pms.security.OwnershipChecker;
@@ -46,6 +47,7 @@ public class LoginLogController {
     /** 登录日志导出（导出动作写 EXPORT_LOGIN_LOGS 审计）。 */
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('loginlog:export')")
+    @Audit(module = "export", action = "EXPORT_LOGIN_LOGS", target = "login_log", idParam = -2)
     public void export(@RequestParam(required = false) String phone,
                        @RequestParam(required = false) String result,
                        @RequestParam(required = false) Long userId,
@@ -56,7 +58,5 @@ public class LoginLogController {
         String[] headers = {"日志ID", "用户ID", "手机号", "姓名", "IP", "User-Agent", "结果", "原因", "时间"};
         int rows = ExcelExportUtil.export(response, "login-logs", "登录日志", headers,
                 (offset, limit) -> service.exportRows(phone, result, userId, ip, startDate, endDate, offset, limit));
-        auditLogService.record(ownershipChecker.currentUserId(), "EXPORT_LOGIN_LOGS", "login_log",
-                "rows=" + rows + ",phone=" + phone + ",result=" + result + ",start=" + startDate + ",end=" + endDate);
     }
 }

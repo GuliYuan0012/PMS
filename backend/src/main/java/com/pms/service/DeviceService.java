@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.entity.Device;
@@ -133,6 +134,7 @@ public class DeviceService {
     // ---------------- 写操作 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "device", action = "DEVICE_CREATE", target = "device")
     public Map<String, Object> create(String name, String deviceType, Long projectId, Long buildingId,
                                       String location, String brandModel, LocalDate installDate,
                                       LocalDate warrantyUntil, String ownerName) {
@@ -158,7 +160,6 @@ public class DeviceService {
         device.setStatus("NORMAL");
         device.setOwnerName(blankToNull(ownerName));
         Device saved = deviceRepository.saveAndFlush(device);
-        auditLogService.record(ownershipChecker.currentUserId(), "DEVICE_CREATE", "device:" + saved.getId(), n);
         return detail(saved.getId());
     }
 
@@ -197,6 +198,7 @@ public class DeviceService {
 
     /** 仅改状态（快捷操作），写状态变更审计。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "device", action = "DEVICE_STATUS_CHANGE", target = "device")
     public Map<String, Object> changeStatus(Long id, String status) {
         Device device = loadScoped(id);
         String to = normStatus(status);
@@ -207,13 +209,12 @@ public class DeviceService {
         String from = device.getStatus();
         device.setStatus(to);
         deviceRepository.saveAndFlush(device);
-        auditLogService.record(ownershipChecker.currentUserId(), "DEVICE_STATUS_CHANGE", "device:" + id,
-                "from=" + from + ",to=" + to);
         return detail(id);
     }
 
     /** 删除前校验：存在未完成（待巡检/巡检中）的巡检单时禁止删除。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "device", action = "DEVICE_DELETE", target = "device")
     public void delete(Long id) {
         Device device = loadScoped(id);
         Integer pending = jdbc.queryForObject(
@@ -224,7 +225,6 @@ public class DeviceService {
         }
         deviceRepository.delete(device);
         deviceRepository.flush();
-        auditLogService.record(ownershipChecker.currentUserId(), "DEVICE_DELETE", "device:" + id, device.getName());
     }
 
     // ---------------- 校验/工具 ----------------

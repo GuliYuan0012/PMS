@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
@@ -95,6 +96,7 @@ public class ParkingService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "parking", action = "PARKING_SPACE_CREATE", target = "parking_space")
     public Map<String, Object> createSpace(String code, Long projectId, String spaceType, Long houseId, String status) {
         String c = require(code, "车位编号不能为空");
         String type = normSpaceType(spaceType == null || spaceType.isBlank() ? "RENT" : spaceType);
@@ -113,11 +115,11 @@ public class ParkingService {
         jdbc.update("insert into parking_space (code, project_id, space_type, house_id, status) values (?, ?, ?, ?, ?)",
                 c, pid, type, houseId, st);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "PARKING_SPACE_CREATE", "parking_space:" + id, c);
         return spaceDetail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "parking", action = "PARKING_SPACE_UPDATE", target = "parking_space")
     public Map<String, Object> updateSpace(Long id, String code, String spaceType, Long houseId, String status) {
         Map<String, Object> old = spaceDetail(id);
         Long pid = ((Number) old.get("project_id")).longValue();
@@ -133,11 +135,11 @@ public class ParkingService {
         }
         jdbc.update("update parking_space set code = ?, space_type = ?, house_id = ?, status = ? where id = ?",
                 c, type, houseId, st, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "PARKING_SPACE_UPDATE", "parking_space:" + id, c);
         return spaceDetail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "parking", action = "PARKING_SPACE_DELETE", target = "parking_space")
     public void deleteSpace(Long id) {
         Map<String, Object> space = spaceDetail(id);
         Integer vehicles = jdbc.queryForObject(
@@ -146,8 +148,6 @@ public class ParkingService {
             throw new BizException(ErrorCode.BUSINESS_RULE, "该车位仍绑定 " + vehicles + " 辆车，禁止删除");
         }
         jdbc.update("delete from parking_space where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "PARKING_SPACE_DELETE", "parking_space:" + id,
-                String.valueOf(space.get("code")));
     }
 
     // ================= 车辆 =================
@@ -206,6 +206,7 @@ public class ParkingService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "parking", action = "VEHICLE_CREATE", target = "vehicle")
     public Map<String, Object> createVehicle(String plateNo, String vehicleType, Long projectId, Long spaceId,
                                              Long houseId, String ownerName, String ownerPhone,
                                              LocalDate validUntil, String status) {
@@ -226,11 +227,11 @@ public class ParkingService {
                         + "values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 plate, type, pid, spaceId, houseId, blankToNull(ownerName), blankToNull(ownerPhone), validUntil, st);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "VEHICLE_CREATE", "vehicle:" + id, plate);
         return vehicleDetail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "parking", action = "VEHICLE_UPDATE", target = "vehicle")
     public Map<String, Object> updateVehicle(Long id, String plateNo, String vehicleType, Long spaceId, Long houseId,
                                              String ownerName, String ownerPhone, LocalDate validUntil, String status) {
         Map<String, Object> old = vehicleDetail(id);
@@ -250,11 +251,11 @@ public class ParkingService {
         jdbc.update("update vehicle set plate_no = ?, vehicle_type = ?, space_id = ?, house_id = ?, owner_name = ?, "
                         + "owner_phone = ?, valid_until = ?, status = ? where id = ?",
                 plate, type, spaceId, houseId, blankToNull(ownerName), blankToNull(ownerPhone), validUntil, st, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "VEHICLE_UPDATE", "vehicle:" + id, plate);
         return vehicleDetail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "parking", action = "VEHICLE_DELETE", target = "vehicle")
     public void deleteVehicle(Long id) {
         Map<String, Object> v = vehicleDetail(id);
         Integer inParking = jdbc.queryForObject(
@@ -264,13 +265,12 @@ public class ParkingService {
             throw new BizException(ErrorCode.BUSINESS_RULE, "该车辆仍在场内，禁止删除");
         }
         jdbc.update("delete from vehicle where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "VEHICLE_DELETE", "vehicle:" + id,
-                String.valueOf(v.get("plate_no")));
     }
 
     // ================= 月租续费（复用 fee_item + bill） =================
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "parking", action = "PARKING_RENEW", target = "vehicle")
     public Map<String, Object> renew(Long vehicleId, int months) {
         if (months < 1 || months > 24) {
             throw new BizException(ErrorCode.PARAM_INVALID, "续费月数必须在 1~24 之间");
@@ -322,9 +322,6 @@ public class ParkingService {
         LocalDate newValid = base.plusMonths(months);
         jdbc.update("update vehicle set vehicle_type = 'MONTHLY', status = 'ACTIVE', valid_until = ? where id = ?",
                 newValid, vehicleId);
-        auditLogService.record(ownershipChecker.currentUserId(), "PARKING_RENEW", "vehicle:" + vehicleId,
-                "plate=" + v.get("plate_no") + ",months=" + months + ",periods=" + String.join(",", periods)
-                        + ",feeItem=" + feeItemId);
         Map<String, Object> result = vehicleDetail(vehicleId);
         result.put("renewPeriods", periods);
         result.put("billsCreated", created);
@@ -363,6 +360,7 @@ public class ParkingService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "parking", action = "PARKING_RULE_UPDATE", target = "parking_fee_rule")
     public Map<String, Object> updateRule(Long projectId, Integer freeMinutes, Long hourlyFeeFen,
                                           Long dailyCapFen, Long monthlyFeeItemId) {
         Long pid = resolveProject(projectId);
@@ -382,8 +380,6 @@ public class ParkingService {
                         + "hourly_fee_fen = values(hourly_fee_fen), daily_cap_fen = values(daily_cap_fen), "
                         + "monthly_fee_item_id = values(monthly_fee_item_id), updated_by = values(updated_by)",
                 pid, free, hourly, cap, feeItem, ownershipChecker.currentUserId());
-        auditLogService.record(ownershipChecker.currentUserId(), "PARKING_RULE_UPDATE", "parking_fee_rule:" + pid,
-                "free=" + free + ",hourly=" + hourly + ",cap=" + cap + ",feeItem=" + feeItem);
         return getRule(pid);
     }
 
@@ -483,6 +479,7 @@ public class ParkingService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "parking", action = "PARKING_EXIT", target = "parking_entry")
     public Map<String, Object> exit(Long entryId) {
         Map<String, Object> e = entryDetail(entryId);
         if (!"IN_PARKING".equals(e.get("status"))) {
@@ -504,8 +501,6 @@ public class ParkingService {
         }
         jdbc.update("update parking_entry_log set exit_at = ?, fee_fen = ?, status = 'EXITED' where id = ?",
                 exitAt, fee, entryId);
-        auditLogService.record(ownershipChecker.currentUserId(), "PARKING_EXIT", "parking_entry:" + entryId,
-                "plate=" + e.get("plate_no") + ",fee=" + fee);
         return entryDetail(entryId);
     }
 

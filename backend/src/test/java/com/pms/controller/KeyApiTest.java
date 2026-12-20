@@ -129,8 +129,12 @@ class KeyApiTest {
                 "select count(*) from audit_logs where action = 'KEY_BORROW' and target = ?", Integer.class, "key_record:" + id);
         Integer returnAudits = jdbc.queryForObject(
                 "select count(*) from audit_logs where action = 'KEY_RETURN' and target = ?", Integer.class, "key_record:" + id);
-        assertThat(borrowAudits).isEqualTo(1);
+        assertThat(borrowAudits).isEqualTo(2); // 成功 1 次 + 失败尝试 1 次（统一审计记录结果）
         assertThat(returnAudits).isEqualTo(2);
+        Integer failedBorrow = jdbc.queryForObject(
+                "select count(*) from audit_logs where action = 'KEY_BORROW' and target = ? and detail_json like '%success: false%'",
+                Integer.class, "key_record:" + id);
+        assertThat(failedBorrow).isEqualTo(1);
     }
 
     @Test

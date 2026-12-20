@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.dto.response.RepairOrderResponse;
@@ -102,6 +103,7 @@ public class InspectionService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "inspection", action = "INSPECTION_PLAN_CREATE", target = "inspection_plan")
     public Map<String, Object> createPlan(String name, Long deviceId, Long projectId,
                                           String area, String inspectionType, String ownerName, String cronExpr,
                                           String status) {
@@ -119,7 +121,6 @@ public class InspectionService {
                         + "values (?, ?, ?, ?, ?, ?, ?, ?)",
                 n, pid, deviceId, blankToNull(area), type, blankToNull(ownerName), blankToNull(cronExpr), st);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "INSPECTION_PLAN_CREATE", "inspection_plan:" + id, n);
         return planDetail(id);
     }
 
@@ -147,6 +148,7 @@ public class InspectionService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "inspection", action = "INSPECTION_PLAN_STATUS", target = "inspection_plan")
     public Map<String, Object> changePlanStatus(Long id, String status) {
         Map<String, Object> old = planDetail(id);
         String st = normPlanStatus(status);
@@ -154,12 +156,11 @@ public class InspectionService {
             throw new BizException(ErrorCode.STATE_CONFLICT, "计划已处于该状态");
         }
         jdbc.update("update inspection_plan set status = ? where id = ?", st, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "INSPECTION_PLAN_STATUS", "inspection_plan:" + id,
-                "from=" + old.get("status") + ",to=" + st);
         return planDetail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "inspection", action = "INSPECTION_PLAN_DELETE", target = "inspection_plan")
     public void deletePlan(Long id) {
         Map<String, Object> plan = planDetail(id);
         // 计划删除时，未完成的任务一并取消，避免留下孤儿任务
@@ -172,8 +173,6 @@ public class InspectionService {
         jdbc.update("update inspection_order set status = 'CANCELED', remark = '计划删除' "
                 + "where plan_id = ? and status in ('PENDING','IN_PROGRESS')", id);
         jdbc.update("delete from inspection_plan where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "INSPECTION_PLAN_DELETE", "inspection_plan:" + id,
-                String.valueOf(plan.get("name")));
     }
 
     // ---------------- 任务生成 ----------------
@@ -184,6 +183,7 @@ public class InspectionService {
         return generateAllActive();
     }
 
+    @Audit(module = "inspection", action = "INSPECTION_GENERATE_ALL", target = "inspection_plan", idParam = -2)
     public int generateAllActive() {
         List<Map<String, Object>> plans = jdbc.queryForList(
                 "select id, device_id, area, inspection_type, project_id from inspection_plan where status = 'ACTIVE'");
@@ -196,6 +196,7 @@ public class InspectionService {
 
     /** 手动触发某个计划本周期任务（用于演示/补跑）。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "inspection", action = "INSPECTION_GENERATE", target = "inspection_plan", idParam = 0)
     public int generateForPlan(Long planId) {
         Map<String, Object> plan = planDetail(planId);
         return insertTaskIfAbsent(jdbc.queryForMap(
@@ -312,6 +313,7 @@ public class InspectionService {
 
     /** 巡检人提交记录：可关联待巡检任务（置完成）；异常自动生成维修工单。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "inspection", action = "INSPECTION_RECORD_SUBMIT", target = "inspection_record")
     public Map<String, Object> submitRecord(Long planId, Long taskId, LocalDateTime inspectedAt,
                                             String result, String abnormalDesc, List<String> images) {
         Map<String, Object> plan = planDetail(planId);
@@ -363,9 +365,6 @@ public class InspectionService {
         Long recordId = jdbc.queryForObject("select last_insert_id()", Long.class);
         // 图片 URL 统一登记到 attachment 表（biz_type=INSPECTION, biz_id=记录ID）
         fileService.registerUrls("INSPECTION", recordId, imageUrls, operator);
-        auditLogService.record(operator, "INSPECTION_RECORD_SUBMIT", "inspection_record:" + recordId,
-                "plan=" + planId + ",task=" + taskId + ",result=" + res
-                        + (repairOrderId == null ? "" : ",repairOrder=" + repairOrderId));
         return recordDetail(recordId);
     }
 

@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.ExcelExportUtil;
 import com.pms.dto.response.AdminUserResponse;
@@ -56,6 +57,7 @@ public class AdminUserController {
     /** 业主列表导出（默认只导出住户 RESIDENT；分批流式 xlsx，文件名含时间戳）。 */
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('user:read')")
+    @Audit(module = "export", action = "EXPORT_OWNERS", target = "sys_user", idParam = -2)
     public void export(@RequestParam(required = false) String keyword,
                        @RequestParam(required = false) String userType,
                        @RequestParam(required = false) String status,
@@ -64,8 +66,6 @@ public class AdminUserController {
         String[] headers = {"用户ID", "手机号", "姓名", "用户类型", "员工角色", "状态", "注册时间"};
         int rows = ExcelExportUtil.export(response, "owners", "业主列表", headers,
                 (offset, limit) -> exportService.userRows(keyword, type, status, offset, limit));
-        auditLogService.record(ownershipChecker.currentUserId(), "EXPORT_OWNERS", "sys_user",
-                "rows=" + rows + ",userType=" + type + ",status=" + status + ",keyword=" + keyword);
     }
 
     @PatchMapping("/{id}/status")

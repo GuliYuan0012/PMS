@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.dto.response.UploadResponse;
 import com.pms.service.FileService;
@@ -32,6 +33,7 @@ public class UploadController {
      * @deprecated 统一上传入口为 {@code POST /api/attachments}（FileService.upload）。
      */
     @Deprecated
+    @Audit(module = "attachment", action = "UPLOAD_IMAGE", target = "upload", idParam = -2)
     @PostMapping("/image")
     @PreAuthorize("hasAuthority('attachment:upload') or hasAuthority('order:submit') "
             + "or hasAuthority('inspection:manage') or hasAuthority('lease:manage')")

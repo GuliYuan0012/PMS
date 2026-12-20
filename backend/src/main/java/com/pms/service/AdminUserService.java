@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.dto.response.AdminUserResponse;
@@ -48,6 +49,7 @@ public class AdminUserService {
 
     /** 启用/禁用账号，写审计日志。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "user", action = "USER_STATUS_UPDATE", target = "sys_user")
     public AdminUserResponse updateStatus(Long id, String status) {
         if (status == null || !ALLOWED_STATUS.contains(status)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "状态只能是 ACTIVE / DISABLED / LOCKED");
@@ -63,7 +65,6 @@ public class AdminUserService {
         }
         user.setStatus(status);
         userRepository.save(user);
-        auditLogService.record(actor, "USER_STATUS_UPDATE", "sys_user:" + id, "status=" + status);
         // 账号状态变化立即失效状态缓存，旧令牌下一次请求即被拦截
         userStatusCache.evict(id);
         return AdminUserResponse.of(user);

@@ -1,9 +1,9 @@
 package com.pms.job;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.UserPrincipal;
-import com.pms.service.AuditLogService;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -37,14 +37,11 @@ public class JobRunner {
     private final JdbcTemplate jdbc;
     private final ScheduledJobRegistry registry;
     private final JobLockManager lockManager;
-    private final AuditLogService auditLogService;
 
-    public JobRunner(JdbcTemplate jdbc, ScheduledJobRegistry registry, JobLockManager lockManager,
-                     AuditLogService auditLogService) {
+    public JobRunner(JdbcTemplate jdbc, ScheduledJobRegistry registry, JobLockManager lockManager) {
         this.jdbc = jdbc;
         this.registry = registry;
         this.lockManager = lockManager;
-        this.auditLogService = auditLogService;
     }
 
     public record JobRunResult(String jobName, String triggerType, String status, String message,
@@ -52,6 +49,7 @@ public class JobRunner {
     }
 
     /** 手动触发 / 定时调度统一入口；任务内部异常被包装为 FAILED 结果（不向调度线程抛出）。 */
+    @Audit(module = "job", action = "JOB_TRIGGER", target = "sched_job", idParam = 0)
     public JobRunResult run(String jobName, String triggerType, Long operatorId) {
         Map<String, Object> job = registry.job(jobName);
         if (job == null) {
@@ -128,10 +126,6 @@ public class JobRunner {
         jdbc.update("update sched_job set last_run_at = ?, last_status = ?, last_duration_ms = ?, last_message = ?, "
                         + "last_trigger = ?, last_operator_id = ? where job_name = ?",
                 startedAt, status, duration, msg, trigger, operatorId, jobName);
-        if (TRIGGER_MANUAL.equals(trigger)) {
-            auditLogService.record(operatorId, "JOB_TRIGGER", "sched_job:" + jobName,
-                    "status=" + status + ",durationMs=" + duration + ",message=" + (msg == null ? "" : msg));
-        }
         log.info("[定时任务] {} 执行{} trigger={} duration={}ms message={}", jobName, status, trigger, duration, msg);
         return new JobRunResult(jobName, trigger, status, msg, duration, startedAt);
     }

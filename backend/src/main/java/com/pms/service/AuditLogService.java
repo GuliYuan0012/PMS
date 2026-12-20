@@ -1,6 +1,6 @@
 package com.pms.service;
 
-import java.util.regex.Pattern;
+import com.pms.audit.AuditMasker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,10 +21,6 @@ public class AuditLogService {
 
     private static final Logger log = LoggerFactory.getLogger(AuditLogService.class);
 
-    /** 11 位手机号（第二位为 3~9） */
-    private static final Pattern PHONE = Pattern.compile("(?<!\\d)(1[3-9]\\d)\\d{4}(\\d{4})(?!\\d)");
-    /** 18 位身份证号（17 位数字 + 校验位 X/x 或数字） */
-    private static final Pattern ID_CARD = Pattern.compile("(?<![0-9A-Za-z])\\d{14}\\d{3}[0-9Xx](?![0-9A-Za-z])");
 
     private final JdbcTemplate jdbc;
 
@@ -46,11 +42,6 @@ public class AuditLogService {
 
     /** 脱敏：身份证优先于手机号（身份证里也含数字串）。 */
     public static String mask(String text) {
-        if (text == null || text.isEmpty()) {
-            return text;
-        }
-        String out = ID_CARD.matcher(text).replaceAll(m -> m.group().substring(0, 4) + "**********" + m.group().substring(14));
-        out = PHONE.matcher(out).replaceAll("$1****$2");
-        return out;
+        return AuditMasker.mask(text);
     }
 }

@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
@@ -106,6 +107,7 @@ public class RenovationService {
     // ---------------- 备案 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "renovation", action = "RENOVATION_CREATE", target = "renovation_record")
     public Map<String, Object> create(Long houseId, String ownerName, String companyName,
                                       LocalDate startDate, LocalDate endDate, Long depositFen) {
         if (houseId == null || startDate == null || endDate == null) {
@@ -135,8 +137,6 @@ public class RenovationService {
             collectDeposit(id, houseId, startDate, deposit);
         }
         flowEngine.transition("RENOVATION", id, "", "REGISTER", "登记装修");
-        auditLogService.record(ownershipChecker.currentUserId(), "RENOVATION_CREATE", "renovation_record:" + id,
-                "house=" + houseId + ",depositFen=" + deposit);
         return detail(id);
     }
 
@@ -168,6 +168,7 @@ public class RenovationService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "renovation", action = "RENOVATION_UPDATE", target = "renovation_record")
     public Map<String, Object> update(Long id, String ownerName, String companyName,
                                       LocalDate startDate, LocalDate endDate, Long depositFen) {
         Map<String, Object> old = detail(id);
@@ -188,11 +189,11 @@ public class RenovationService {
         jdbc.update("update renovation_record set owner_name = ?, company_name = ?, start_date = ?, end_date = ?, "
                         + "deposit_fen = ? where id = ?",
                 owner, blankToNull(companyName), startDate, endDate, deposit, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "RENOVATION_UPDATE", "renovation_record:" + id, owner);
         return detail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "renovation", action = "RENOVATION_DELETE", target = "renovation_record")
     public void delete(Long id) {
         Map<String, Object> old = detail(id);
         if (!"REGISTERED".equals(old.get("status"))) {
@@ -200,7 +201,6 @@ public class RenovationService {
         }
         jdbc.update("delete from renovation_patrol where renovation_id = ?", id);
         jdbc.update("delete from renovation_record where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "RENOVATION_DELETE", "renovation_record:" + id, "");
     }
 
     // ---------------- 审核 ----------------
@@ -231,6 +231,7 @@ public class RenovationService {
     // ---------------- 巡查 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "renovation", action = "RENOVATION_PATROL", target = "renovation_patrol")
     public Map<String, Object> patrol(Long id, String content) {
         Map<String, Object> old = detail(id);
         if (!"CONSTRUCTION".equals(old.get("status"))) {
@@ -240,8 +241,6 @@ public class RenovationService {
         jdbc.update("insert into renovation_patrol (renovation_id, inspector_id, content) values (?, ?, ?)",
                 id, ownershipChecker.currentUserId(), c);
         Long pid = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "RENOVATION_PATROL", "renovation_patrol:" + pid,
-                c);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("patrolId", pid);
         out.put("renovationId", id);
@@ -292,6 +291,7 @@ public class RenovationService {
     // ---------------- 违规（关联 incident） ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "renovation", action = "RENOVATION_VIOLATION", target = "renovation_record")
     public Map<String, Object> violation(Long id, String description) {
         Map<String, Object> old = detail(id);
         String st = String.valueOf(old.get("status"));
@@ -312,8 +312,6 @@ public class RenovationService {
                 title, content, ownershipChecker.currentUserId());
         Long incidentId = jdbc.queryForObject("select last_insert_id()", Long.class);
         jdbc.update("update renovation_record set status = ?, incident_id = ? where id = ?", to, incidentId, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "RENOVATION_VIOLATION", "renovation_record:" + id,
-                "incident=" + incidentId + ",desc=" + desc);
         return detail(id);
     }
 

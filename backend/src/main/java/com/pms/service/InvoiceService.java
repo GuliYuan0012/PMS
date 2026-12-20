@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
@@ -49,6 +50,7 @@ public class InvoiceService {
     // ---------------- 申请（住户） ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "invoice", action = "INVOICE_APPLY", target = "invoice")
     public Map<String, Object> apply(Long paymentId, String title, String taxNo, String invoiceType, Long amountFen) {
         Long userId = ownershipChecker.currentUserId();
         if (paymentId == null) {
@@ -100,8 +102,6 @@ public class InvoiceService {
                 projectId, paymentId, billId, userId, houseId, t, tax, amount, type);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
         flowEngine.transition("INVOICE", id, "", "CREATE", "申请开票");
-        auditLogService.record(userId, "INVOICE_APPLY", "invoice:" + id,
-                "payment=" + paymentId + ",amountFen=" + amount + ",type=" + type);
         return detail(id);
     }
 
@@ -175,6 +175,7 @@ public class InvoiceService {
 
     /** 开票：PENDING → ISSUED，发票号唯一。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "invoice", action = "INVOICE_ISSUE", target = "invoice")
     public Map<String, Object> issue(Long id, String invoiceNo) {
         Map<String, Object> old = detail(id);
         String to = flowEngine.transition("INVOICE", id, String.valueOf(old.get("status")), "ISSUE", "开具发票");
@@ -185,21 +186,18 @@ public class InvoiceService {
             throw new BizException(ErrorCode.DUPLICATE_SUBMIT, "发票号已存在");
         }
         jdbc.update("update invoice set status = ?, invoice_no = ?, issued_at = now() where id = ?", to, no, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "INVOICE_ISSUE", "invoice:" + id,
-                "invoiceNo=" + no);
         return detail(id);
     }
 
     /** 作废：PENDING/ISSUED → CANCELED；作废后该 payment 恢复可申请开票（active_payment_key 变 NULL）。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "invoice", action = "INVOICE_CANCEL", target = "invoice")
     public Map<String, Object> cancel(Long id, String remark) {
         Map<String, Object> old = detail(id);
         String st = String.valueOf(old.get("status"));
         String to = flowEngine.transition("INVOICE", id, st, "CANCEL", remark == null || remark.isBlank() ? "发票作废" : remark);
         jdbc.update("update invoice set status = ?, canceled_at = now(), remark = ? where id = ?",
                 to, blankToNull(remark), id);
-        auditLogService.record(ownershipChecker.currentUserId(), "INVOICE_CANCEL", "invoice:" + id,
-                "payment=" + old.get("payment_id") + ",from=" + st);
         return detail(id);
     }
 

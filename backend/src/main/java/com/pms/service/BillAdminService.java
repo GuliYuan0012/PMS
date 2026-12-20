@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
@@ -46,6 +47,7 @@ public class BillAdminService {
 
     /** 出账，可选是否用房屋余额自动抵扣新账单。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "bill", action = "BILL_GENERATE", target = "period")
     public Map<String, Object> generate(String period, Long feeItemId, boolean useBalance) {
         if (period == null || !period.matches("\\d{4}-(0[1-9]|1[0-2])")) {
             throw new BizException(ErrorCode.PARAM_INVALID, "账期格式必须是 YYYY-MM");
@@ -100,8 +102,6 @@ public class BillAdminService {
             }
             notifyBillOwners(houseId, feeItemId, period);
         }
-        auditLogService.record(ownershipChecker.currentUserId(), "BILL_GENERATE",
-                "period:" + period, "feeItem=" + feeItemId + ",inserted=" + inserted);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("period", period);
         result.put("inserted", inserted);
@@ -121,6 +121,7 @@ public class BillAdminService {
 
     /** 同上，但允许覆盖金额（例如按合同租金出账）。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "bill", action = "BILL_GENERATE_SINGLE", target = "house")
     public Map<String, Object> generateForHouse(String period, Long feeItemId, Long houseId, Long amountFenOverride) {
         if (period == null || !period.matches("\\d{4}-(0[1-9]|1[0-2])")) {
             throw new BizException(ErrorCode.PARAM_INVALID, "账期格式必须是 YYYY-MM");
@@ -146,8 +147,6 @@ public class BillAdminService {
         if (created) {
             notifyBillOwners(houseId, feeItemId, period);
         }
-        auditLogService.record(ownershipChecker.currentUserId(), "BILL_GENERATE_SINGLE",
-                "house:" + houseId + ",period:" + period, "feeItem=" + feeItemId + ",created=" + created);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("period", period);
         result.put("houseId", houseId);

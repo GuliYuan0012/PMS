@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
@@ -54,6 +55,7 @@ public class SmsAdminController {
 
     @PutMapping("/templates/{code}")
     @PreAuthorize("hasAuthority('notification:manage')")
+    @Audit(module = "sms", action = "SMS_TEMPLATE_UPDATE", target = "notification_template", idParam = 0)
     public ApiResponse<Map<String, Object>> updateTemplate(@PathVariable String code,
                                                            @Valid @RequestBody TemplateRequest request) {
         Integer exists = jdbc.queryForObject(
@@ -64,8 +66,6 @@ public class SmsAdminController {
         int enabled = Boolean.FALSE.equals(request.enabled()) ? 0 : 1;
         jdbc.update("update notification_template set content_template = ?, enabled = ? where code = ? and channel = 'SMS'",
                 request.contentTemplate().trim(), enabled, code);
-        auditLogService.record(ownershipChecker.currentUserId(), "SMS_TEMPLATE_UPDATE", "notification_template:" + code,
-                "enabled=" + enabled);
         return ApiResponse.ok(jdbc.queryForMap(
                 "select id, code, channel, content_template, enabled, updated_at from notification_template where code = ?",
                 code));
@@ -104,6 +104,7 @@ public class SmsAdminController {
     /** 手动触发失败重试（定时任务同逻辑）。 */
     @PostMapping("/retry")
     @PreAuthorize("hasAuthority('notification:manage')")
+    @Audit(module = "sms", action = "SMS_RETRY", target = "notification_send_record", idParam = -2)
     public ApiResponse<Map<String, Object>> retry() {
         return ApiResponse.ok(dispatchService.retryFailed());
     }

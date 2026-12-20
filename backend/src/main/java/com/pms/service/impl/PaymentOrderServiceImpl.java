@@ -1,5 +1,6 @@
 package com.pms.service.impl;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.dto.response.PageResult;
@@ -113,6 +114,7 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "payment", action = "PAYMENT_CONFIRM", target = "payment")
     public PaymentResponse confirm(Long id) {
         Payment payment = load(id);
         // 悲观锁锁定"商品"（账单），防并发确认
@@ -139,12 +141,12 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
             }
         }
         log.info("订单确认: id={}, billId={}, 取消其他 {} 笔", id, bill.getId(), others.size());
-        auditLogService.record(ownershipChecker.currentUserId(), "PAYMENT_CONFIRM", "payment:" + id, "账单 " + bill.getId());
         return PaymentResponse.of(payment);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "payment", action = "PAYMENT_REJECT", target = "payment")
     public PaymentResponse reject(Long id, String reason) {
         if (reason == null || reason.isBlank()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "驳回理由不能为空");
@@ -153,12 +155,12 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         String to = statusMachine.next(payment.getStatus(), PaymentStatusMachine.REJECT);
         payment.setStatus(to);
         payment.setRemark(reason);
-        auditLogService.record(ownershipChecker.currentUserId(), "PAYMENT_REJECT", "payment:" + id, reason);
         return PaymentResponse.of(paymentRepository.save(payment));
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "payment", action = "PAYMENT_COMPLETE", target = "payment")
     public PaymentResponse complete(Long id) {
         Payment payment = load(id);
         ownershipChecker.assertOwner(payment.getPayerId());
@@ -166,12 +168,12 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         payment.setStatus(to);
         payment.setCompletedAt(LocalDateTime.now());
         Payment saved = paymentRepository.save(payment);
-        auditLogService.record(ownershipChecker.currentUserId(), "PAYMENT_COMPLETE", "payment:" + id, "账单已结清");
         return PaymentResponse.of(saved);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "payment", action = "PAYMENT_CANCEL", target = "payment")
     public PaymentResponse cancel(Long id) {
         Payment payment = load(id);
         ownershipChecker.assertOwner(payment.getPayerId());
@@ -179,7 +181,6 @@ public class PaymentOrderServiceImpl implements PaymentOrderService {
         payment.setStatus(to);
         payment.setRemark("买家取消");
         Payment saved = paymentRepository.save(payment);
-        auditLogService.record(ownershipChecker.currentUserId(), "PAYMENT_CANCEL", "payment:" + id, "买家取消");
         return PaymentResponse.of(saved);
     }
 

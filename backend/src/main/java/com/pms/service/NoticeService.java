@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.OwnershipChecker;
@@ -59,6 +60,7 @@ public class NoticeService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "notice", action = "NOTICE_CREATE", target = "notice")
     public Map<String, Object> create(String title, String content, String scopeType, String scopeValue, String status) {
         String t = require(title, "公告标题不能为空");
         String c = require(content, "公告内容不能为空");
@@ -75,11 +77,11 @@ public class NoticeService {
                         + "values (?, ?, ?, ?, ?, now(), ?)",
                 t, c, type, value, ownershipChecker.currentUserId(), st);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "NOTICE_CREATE", "notice:" + id, t);
         return adminDetail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "notice", action = "NOTICE_UPDATE", target = "notice")
     public Map<String, Object> update(Long id, String title, String content, String scopeType, String scopeValue) {
         Map<String, Object> row = adminDetail(id);
         if ("PUBLISHED".equals(row.get("status"))) {
@@ -91,11 +93,11 @@ public class NoticeService {
         String value = normScopeValue(type, scopeValue);
         jdbc.update("update notice set title = ?, content = ?, scope_type = ?, scope_value = ? where id = ?",
                 t, c, type, value, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "NOTICE_UPDATE", "notice:" + id, t);
         return adminDetail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "notice", action = "NOTICE_PUBLISH", target = "notice")
     public Map<String, Object> publish(Long id) {
         Map<String, Object> row = adminDetail(id);
         String st = (String) row.get("status");
@@ -104,22 +106,22 @@ public class NoticeService {
         }
         jdbc.update("update notice set status = 'PUBLISHED', published_at = now(), publisher_id = ? where id = ?",
                 ownershipChecker.currentUserId(), id);
-        auditLogService.record(ownershipChecker.currentUserId(), "NOTICE_PUBLISH", "notice:" + id, (String) row.get("title"));
         return adminDetail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "notice", action = "NOTICE_REVOKE", target = "notice")
     public Map<String, Object> revoke(Long id) {
         Map<String, Object> row = adminDetail(id);
         if (!"PUBLISHED".equals(row.get("status"))) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "只有已发布的公告才能撤回");
         }
         jdbc.update("update notice set status = 'REVOKED' where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "NOTICE_REVOKE", "notice:" + id, (String) row.get("title"));
         return adminDetail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "notice", action = "NOTICE_DELETE", target = "notice")
     public void delete(Long id) {
         Map<String, Object> row = adminDetail(id);
         if (!"DRAFT".equals(row.get("status"))) {
@@ -127,7 +129,6 @@ public class NoticeService {
         }
         jdbc.update("delete from notice_read where notice_id = ?", id);
         jdbc.update("delete from notice where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "NOTICE_DELETE", "notice:" + id, "");
     }
 
     @Transactional(readOnly = true)

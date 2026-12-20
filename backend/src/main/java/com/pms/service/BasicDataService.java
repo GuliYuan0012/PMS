@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
@@ -64,6 +65,7 @@ public class BasicDataService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "basic", action = "HOUSE_CREATE", target = "house")
     public Map<String, Object> createHouse(String buildingNo, String unitNo, String roomNo, BigDecimal area, Long projectId) {
         if (buildingNo == null || buildingNo.isBlank() || roomNo == null || roomNo.isBlank()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "楼栋号与房号不能为空");
@@ -86,7 +88,6 @@ public class BasicDataService {
         jdbc.update("insert into house (project_id, building_no, unit_no, room_no, area, status) values (?, ?, ?, ?, ?, 'OCCUPIED')",
                 project, buildingNo, unitNo == null ? "" : unitNo, roomNo, area);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "HOUSE_CREATE", "house:" + id, buildingNo + "-" + roomNo);
         return Map.of("id", id);
     }
 
@@ -101,6 +102,7 @@ public class BasicDataService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "basic", action = "RESIDENT_BIND", target = "resident")
     public Map<String, Object> bindResident(Long houseId, Long userId, String role) {
         String r = (role == null || role.isBlank()) ? "OWNER" : role.toUpperCase();
         if (!List.of("OWNER", "FAMILY", "TENANT").contains(r)) {
@@ -127,11 +129,11 @@ public class BasicDataService {
             throw new BizException(ErrorCode.STATE_CONFLICT, "该房屋已有活跃业主，请先解绑");
         }
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "RESIDENT_BIND", "resident:" + id, "house=" + houseId + ",user=" + userId);
         return Map.of("id", id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "basic", action = "RESIDENT_UNBIND", target = "resident")
     public void unbindResident(Long houseId, Long residentId) {
         int affected = jdbc.update(
                 "update resident set status = 'MOVED_OUT', end_date = current_date where id = ? and house_id = ?",
@@ -139,7 +141,6 @@ public class BasicDataService {
         if (affected == 0) {
             throw new BizException(ErrorCode.NOT_FOUND, "住户关系不存在");
         }
-        auditLogService.record(ownershipChecker.currentUserId(), "RESIDENT_UNBIND", "resident:" + residentId, "house=" + houseId);
     }
 
     // ---------------- 费用项 ----------------
@@ -150,6 +151,7 @@ public class BasicDataService {
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "fee", action = "FEE_ITEM_CREATE", target = "fee_item")
     public Map<String, Object> createFeeItem(String name, String chargeType, Long unitPriceFen) {
         if (name == null || name.isBlank()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "费用项名称不能为空");
@@ -164,7 +166,6 @@ public class BasicDataService {
         jdbc.update("insert into fee_item (name, charge_type, unit_price_fen, enabled) values (?, ?, ?, 1)",
                 name, type, unitPriceFen);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "FEE_ITEM_CREATE", "fee_item:" + id, name);
         return Map.of("id", id);
     }
 }

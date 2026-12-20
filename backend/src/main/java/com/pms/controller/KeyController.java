@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.service.KeyService;
 import jakarta.validation.Valid;
@@ -112,6 +113,7 @@ public class KeyController {
     /** 手动触发逾期提醒（定时任务同逻辑）。 */
     @PostMapping("/records/overdue-check")
     @PreAuthorize("hasAuthority('key:manage')")
+    @Audit(module = "key", action = "KEY_OVERDUE_CHECK", target = "key_record", idParam = -2)
     public ApiResponse<Map<String, Object>> overdueCheck() {
         return ApiResponse.ok(service.runOverdueCheck());
     }

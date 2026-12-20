@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.dto.response.PropertyTreeResponse;
@@ -105,6 +106,7 @@ public class PropertyStructureService {
     // ---------------- 楼栋 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "property", action = "BUILDING_CREATE", target = "building")
     public BuildingNode createBuilding(Long projectId, String name, Integer floorCount, Integer unitCount) {
         if (projectId == null || name == null || name.isBlank()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "所属小区与楼栋名称不能为空");
@@ -128,12 +130,11 @@ public class PropertyStructureService {
                 projectId, name.trim(), floors, units);
         Long buildingId = jdbc.queryForObject("select last_insert_id()", Long.class);
         List<UnitNode> unitNodes = createUnits(buildingId, 1, units);
-        auditLogService.record(ownershipChecker.currentUserId(), "BUILDING_CREATE",
-                "building:" + buildingId, name.trim());
         return new BuildingNode(buildingId, name.trim(), floors, units, unitNodes);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "property", action = "BUILDING_UPDATE", target = "building")
     public BuildingNode updateBuilding(Long id, String name, Integer floorCount, Integer unitCount) {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "select project_id, name, floor_count, unit_count from building where id = ?", id);
@@ -166,11 +167,11 @@ public class PropertyStructureService {
                 newName, floors, units, id);
         jdbc.update("update house h join unit u on u.id = h.unit_id set h.building_no = ? "
                 + "where u.building_id = ?", newName, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "BUILDING_UPDATE", "building:" + id, newName);
         return new BuildingNode(id, newName, floors, units, List.of());
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "property", action = "BUILDING_DELETE", target = "building")
     public void deleteBuilding(Long id) {
         Integer roomCount = jdbc.queryForObject(
                 "select count(*) from house h join unit u on u.id = h.unit_id where u.building_id = ?",
@@ -184,11 +185,11 @@ public class PropertyStructureService {
         }
         jdbc.update("delete from unit where building_id = ?", id);
         jdbc.update("delete from building where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "BUILDING_DELETE", "building:" + id, "");
     }
 
     /** 新增单元（名称在楼栋内唯一）。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "property", action = "UNIT_CREATE", target = "unit")
     public UnitNode createUnit(Long buildingId, String name) {
         if (buildingId == null || name == null || name.isBlank()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "所属楼栋与单元名称不能为空");
@@ -208,12 +209,12 @@ public class PropertyStructureService {
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
         jdbc.update("update building set unit_count = (select count(*) from unit where building_id = ?) where id = ?",
                 buildingId, buildingId);
-        auditLogService.record(ownershipChecker.currentUserId(), "UNIT_CREATE", "unit:" + id, name.trim());
         return new UnitNode(id, name.trim(), List.of());
     }
 
     /** 删除单元：仍有房间时拒绝。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "property", action = "UNIT_DELETE", target = "unit")
     public void deleteUnit(Long id) {
         Integer exists = jdbc.queryForObject("select count(*) from unit where id = ?", Integer.class, id);
         if (exists == null || exists == 0) {
@@ -229,7 +230,6 @@ public class PropertyStructureService {
         jdbc.update("delete from unit where id = ?", id);
         jdbc.update("update building set unit_count = (select count(*) from unit where building_id = ?) where id = ?",
                 buildingId, buildingId);
-        auditLogService.record(ownershipChecker.currentUserId(), "UNIT_DELETE", "unit:" + id, "");
     }
 
     /** 单元下的房间分页列表。 */
@@ -276,6 +276,7 @@ public class PropertyStructureService {
     // ---------------- 房间 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "property", action = "ROOM_CREATE", target = "house")
     public RoomNode createRoom(Long unitId, String roomNo, BigDecimal area, String layout,
                                String roomType, String status) {
         if (unitId == null || roomNo == null || roomNo.isBlank()) {
@@ -306,11 +307,11 @@ public class PropertyStructureService {
                 projectId, unitId, buildingName, unitName, roomNo.trim(), area, type,
                 (layout == null || layout.isBlank()) ? null : layout.trim(), st);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "ROOM_CREATE", "house:" + id, roomNo.trim());
         return new RoomNode(id, roomNo.trim(), area, layout, type, st);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "property", action = "ROOM_UPDATE", target = "house")
     public RoomNode updateRoom(Long id, String roomNo, BigDecimal area, String layout,
                                String roomType, String status) {
         List<Map<String, Object>> rows = jdbc.queryForList(
@@ -343,12 +344,12 @@ public class PropertyStructureService {
         }
         jdbc.update("update house set room_no = ?, area = ?, room_type = ?, layout = ?, status = ? where id = ?",
                 newNo, newArea, type, layout == null ? row.get("layout") : layout, st, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "ROOM_UPDATE", "house:" + id, newNo);
         return new RoomNode(id, newNo, newArea, layout, type, st);
     }
 
     /** 删除房间前校验：是否有业主绑定 / 是否有未结清账单。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "property", action = "ROOM_DELETE", target = "house")
     public void deleteRoom(Long id) {
         Integer exists = jdbc.queryForObject("select count(*) from house where id = ?", Integer.class, id);
         if (exists == null || exists == 0) {
@@ -373,7 +374,6 @@ public class PropertyStructureService {
             throw new BizException(ErrorCode.BUSINESS_RULE, "该房间存在 " + unpaid + " 张未结清账单，禁止删除");
         }
         jdbc.update("delete from house where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "ROOM_DELETE", "house:" + id, "");
     }
 
     private Map<String, Object> unitInfo(Long unitId) {

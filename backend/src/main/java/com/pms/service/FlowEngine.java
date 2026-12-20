@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.UserPrincipal;
@@ -183,6 +184,7 @@ public class FlowEngine {
     // ---------------- 流转 + 统一日志 ----------------
 
     /** 以当前登录用户身份执行流转校验并写日志，返回目标状态（业务表由模块自行更新）。 */
+    @Audit(module = "flow", action = "STATE_TRANSITION", target = "flow")
     public String transition(String module, Long bizId, String from, String action, String remark) {
         String role = "SYSTEM";
         Long userId = 0L;
@@ -195,11 +197,13 @@ public class FlowEngine {
     }
 
     /** 指定角色/操作人执行（系统任务/后台任务用 SYSTEM）。 */
+    @Audit(module = "flow", action = "STATE_TRANSITION", target = "flow")
     public String transitionSystem(String module, Long bizId, String from, String action, String remark) {
         return transitionAs(module, bizId, from, action, "SYSTEM", 0L, remark);
     }
 
     /** 核心方法：校验流转 + 校验角色 + 校验原因 + 写 flow_log（REPAIR_ORDER 同步写 repair_order_log）。 */
+    @Audit(module = "flow", action = "STATE_TRANSITION", target = "flow")
     public String transitionAs(String module, Long bizId, String from, String action, String role,
                                Long operatorId, String remark) {
         Transition t = find(module, from, action);

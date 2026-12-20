@@ -1,5 +1,6 @@
 package com.pms.service.impl;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.dto.request.CreateRepairOrderRequest;
@@ -91,6 +92,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "order", action = "ORDER_CREATE", target = "repair_order")
     public RepairOrderResponse create(CreateRepairOrderRequest request) {
         Long userId = ownershipChecker.currentUserId();
         if (!houseRepository.existsById(request.houseId())) {
@@ -110,12 +112,12 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         order.setStatus(OrderStatusMachine.PENDING);
         RepairOrder saved = orderRepository.save(order);
         flowEngine.transition("REPAIR_ORDER", saved.getId(), "", OrderStatusMachine.SUBMIT, "提交报修");
-        auditLogService.record(userId, "ORDER_CREATE", "repair_order:" + saved.getId(), "category=" + request.category());
         return toResponse(saved);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "order", action = "ORDER_CREATE_FROM_INSPECTION", target = "repair_order")
     public RepairOrderResponse createFromInspection(Long houseId, String category, String description, Long operatorId) {
         if (houseId == null || !houseRepository.existsById(houseId)) {
             throw new BizException(ErrorCode.NOT_FOUND, "房屋不存在，无法生成工单");
@@ -131,13 +133,12 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         order.setStatus(OrderStatusMachine.PENDING);
         RepairOrder saved = orderRepository.saveAndFlush(order);
         flowEngine.transitionAs("REPAIR_ORDER", saved.getId(), "", OrderStatusMachine.SUBMIT, "STAFF", operatorId, "巡检异常自动生成");
-        auditLogService.record(operatorId, "ORDER_CREATE_FROM_INSPECTION", "repair_order:" + saved.getId(),
-                "category=" + category + ",house=" + houseId);
         return toResponse(saved);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "order", action = "ORDER_UPDATE", target = "repair_order")
     public RepairOrderResponse update(Long id, UpdateRepairOrderRequest request) {
         RepairOrder order = load(id);
         ownershipChecker.assertOwner(order.getCreatorId());
@@ -149,7 +150,6 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         if (request.urgency() != null) {
             order.setUrgency(request.urgency());
         }
-        auditLogService.record(ownershipChecker.currentUserId(), "ORDER_UPDATE", "repair_order:" + id, "category=" + request.category());
         return toResponse(orderRepository.save(order));
     }
 
@@ -219,6 +219,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "order", action = "ORDER_APPROVE", target = "repair_order")
     public RepairOrderResponse approve(Long id, Long assigneeId) {
         RepairOrder order = load(id);
         String from = order.getStatus();
@@ -236,7 +237,6 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         if (affected == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
-        auditLogService.record(operator, "ORDER_APPROVE", "repair_order:" + id, "派单给 " + targetAssignee);
         RepairOrder approved = load(id);
         notificationService.notify(approved.getCreatorId(), "ORDER", "报修工单已派单",
                 "工单 #" + id + " 已派单，请保持电话畅通", id);
@@ -245,6 +245,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "order", action = "ORDER_REJECT", target = "repair_order")
     public RepairOrderResponse reject(Long id, String reason) {
         if (reason == null || reason.isBlank()) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "驳回理由不能为空");
@@ -256,7 +257,6 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         if (affected == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
-        auditLogService.record(ownershipChecker.currentUserId(), "ORDER_REJECT", "repair_order:" + id, reason);
         RepairOrder rejected = load(id);
         notificationService.notify(rejected.getCreatorId(), "ORDER", "报修工单被驳回",
                 "工单 #" + id + " 被驳回：" + reason, id);
@@ -265,6 +265,7 @@ public class RepairOrderServiceImpl implements RepairOrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "order", action = "ORDER_CANCEL", target = "repair_order")
     public RepairOrderResponse cancel(Long id) {
         RepairOrder order = load(id);
         ownershipChecker.assertOwner(order.getCreatorId());
@@ -274,7 +275,6 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         if (affected == 0) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "工单状态已变化，请刷新后重试");
         }
-        auditLogService.record(ownershipChecker.currentUserId(), "ORDER_CANCEL", "repair_order:" + id, "from=" + from + ",to=" + to);
         return toResponse(load(id));
     }
 

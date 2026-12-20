@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.ExcelExportUtil;
 import com.pms.security.OwnershipChecker;
@@ -45,6 +46,7 @@ public class AuditLogController {
     /** 审计日志导出（分批流式 xlsx，文件名含时间戳；导出动作本身也写审计）。 */
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('system:audit')")
+    @Audit(module = "export", action = "EXPORT_AUDIT_LOGS", target = "audit_logs", idParam = -2)
     public void export(@RequestParam(required = false) String action,
                        @RequestParam(required = false) String keyword,
                        @RequestParam(required = false) Long actorId,
@@ -54,8 +56,5 @@ public class AuditLogController {
         String[] headers = {"日志ID", "操作人ID", "操作人", "动作", "目标", "详情", "时间"};
         int rows = ExcelExportUtil.export(response, "audit-logs", "审计日志", headers,
                 (offset, limit) -> exportService.auditLogRows(action, keyword, actorId, startDate, endDate, offset, limit));
-        auditLogService.record(ownershipChecker.currentUserId(), "EXPORT_AUDIT_LOGS", "audit_logs",
-                "rows=" + rows + ",action=" + action + ",keyword=" + keyword + ",actorId=" + actorId
-                        + ",start=" + startDate + ",end=" + endDate);
     }
 }

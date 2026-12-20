@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.OwnershipChecker;
@@ -50,6 +51,7 @@ public class PermissionAdminService {
 
     /** 整体覆盖某角色的权限集合。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "permission", action = "PERMISSION_UPDATE", target = "role")
     public Map<String, List<String>> updateRole(String role, List<String> codes) {
         if (!ROLES.contains(role)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "角色只能是 RESIDENT / STAFF / ADMIN");
@@ -68,8 +70,6 @@ public class PermissionAdminService {
         for (String code : target) {
             jdbc.update("INSERT INTO role_permissions (role, permission_code) VALUES (?, ?)", role, code);
         }
-        auditLogService.record(ownershipChecker.currentUserId(), "PERMISSION_UPDATE",
-                "role:" + role, "count=" + target.size());
         return Map.of(role, target);
     }
 }

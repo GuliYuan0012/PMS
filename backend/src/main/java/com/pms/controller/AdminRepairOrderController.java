@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.ExcelExportUtil;
 import com.pms.dto.request.RejectRequest;
@@ -53,6 +54,7 @@ public class AdminRepairOrderController {
     /** 工单列表导出（分批流式 xlsx，文件名含时间戳）。 */
     @GetMapping("/export")
     @PreAuthorize("hasAuthority('order:pool')")
+    @Audit(module = "export", action = "EXPORT_ORDERS", target = "repair_order", idParam = -2)
     public void export(@RequestParam(required = false) String status,
                        @RequestParam(required = false) String category,
                        @RequestParam(required = false) String keyword,
@@ -61,8 +63,6 @@ public class AdminRepairOrderController {
                 "创建时间", "完成时间"};
         int rows = ExcelExportUtil.export(response, "repair-orders", "工单列表", headers,
                 (offset, limit) -> exportService.repairOrderRows(status, category, keyword, offset, limit));
-        auditLogService.record(ownershipChecker.currentUserId(), "EXPORT_ORDERS", "repair_order",
-                "rows=" + rows + ",status=" + status + ",category=" + category + ",keyword=" + keyword);
     }
 
     @PostMapping("/{id}/approve")

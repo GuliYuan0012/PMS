@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
@@ -127,6 +128,7 @@ public class AccountBalanceService {
     // ---------------- 开户 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "account", action = "ACCOUNT_CREATE", target = "account_balance")
     public Map<String, Object> create(Long houseId, Long ownerId, Long projectId) {
         if ((houseId == null) == (ownerId == null)) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "房屋账户与业主账户必须二选一");
@@ -174,14 +176,13 @@ public class AccountBalanceService {
         jdbc.update("insert into account_balance (project_id, house_id, owner_id, balance_fen) values (?, ?, ?, 0)",
                 scoped, houseId, ownerId);
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "ACCOUNT_CREATE", "account_balance:" + id,
-                "house=" + houseId + ",owner=" + ownerId);
         return detail(id);
     }
 
     // ---------------- 充值 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "account", action = "ACCOUNT_RECHARGE", target = "account_balance")
     public Map<String, Object> recharge(Long accountId, Long amountFen) {
         Map<String, Object> account = accountRowForUpdate(accountId);
         if (amountFen == null || amountFen <= 0) {
@@ -221,8 +222,6 @@ public class AccountBalanceService {
                         + "bill_id, payment_id, operator_id, remark) values (?, 'RECHARGE', 'IN', ?, ?, ?, ?, ?, ?)",
                 accountId, amountFen, after, billId, paymentId, ownershipChecker.currentUserId(), "余额充值");
         Long flowId = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "ACCOUNT_RECHARGE", "account_balance:" + accountId,
-                "amountFen=" + amountFen + ",balanceAfter=" + after + ",bill=" + billId);
         Map<String, Object> out = detail(accountId);
         out.put("flowId", flowId);
         out.put("billId", billId);
@@ -266,6 +265,7 @@ public class AccountBalanceService {
     // ---------------- 退款 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "account", action = "ACCOUNT_REFUND", target = "account_balance")
     public Map<String, Object> refund(Long accountId, Long amountFen, String remark) {
         Map<String, Object> account = accountRowForUpdate(accountId);
         if (amountFen == null || amountFen <= 0) {
@@ -295,8 +295,6 @@ public class AccountBalanceService {
                 accountId, amountFen, after, billId, paymentId, ownershipChecker.currentUserId(),
                 blankToNull(remark) == null ? "余额退款" : remark.trim());
         Long flowId = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "ACCOUNT_REFUND", "account_balance:" + accountId,
-                "amountFen=" + amountFen + ",balanceAfter=" + after + ",payment=" + paymentId);
         Map<String, Object> out = detail(accountId);
         out.put("flowId", flowId);
         out.put("billId", billId);

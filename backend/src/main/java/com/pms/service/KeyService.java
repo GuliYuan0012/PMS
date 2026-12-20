@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
@@ -107,6 +108,7 @@ public class KeyService {
     // ---------------- 登记 / 修改 / 删除 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "key", action = "KEY_REGISTER", target = "key_record")
     public Map<String, Object> register(Long houseId, String keyType, Integer quantity, String keeper) {
         if (houseId == null || quantity == null) {
             throw new BizException(ErrorCode.PARAM_REQUIRED, "房屋与数量不能为空");
@@ -121,12 +123,11 @@ public class KeyService {
                         + "values (?, ?, ?, ?, ?, ?, 'IN_STOCK')",
                 projectId, houseId, type, quantity, quantity, blankToNull(keeper));
         Long id = jdbc.queryForObject("select last_insert_id()", Long.class);
-        auditLogService.record(ownershipChecker.currentUserId(), "KEY_REGISTER", "key_record:" + id,
-                "house=" + houseId + ",type=" + type + ",qty=" + quantity);
         return detail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "key", action = "KEY_UPDATE", target = "key_record")
     public Map<String, Object> update(Long id, String keyType, Integer quantity, String keeper) {
         Map<String, Object> old = detail(id);
         if (!"IN_STOCK".equals(old.get("status"))) {
@@ -138,24 +139,23 @@ public class KeyService {
         }
         jdbc.update("update key_record set key_type = ?, quantity = ?, available_quantity = ?, keeper = ? where id = ?",
                 type, quantity, quantity, blankToNull(keeper), id);
-        auditLogService.record(ownershipChecker.currentUserId(), "KEY_UPDATE", "key_record:" + id, "qty=" + quantity);
         return detail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "key", action = "KEY_DELETE", target = "key_record")
     public void delete(Long id) {
         Map<String, Object> old = detail(id);
         if ("LENT".equals(old.get("status"))) {
             throw new BizException(ErrorCode.BUSINESS_RULE, "钥匙借出中，禁止删除");
         }
         jdbc.update("delete from key_record where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "KEY_DELETE", "key_record:" + id,
-                "house=" + old.get("house_id"));
     }
 
     // ---------------- 借出 / 归还 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "key", action = "KEY_BORROW", target = "key_record")
     public Map<String, Object> borrow(Long id, String borrower, Integer quantity, LocalDateTime dueAt) {
         Map<String, Object> old = detail(id);
         String who = require(borrower, "借出人不能为空");
@@ -179,12 +179,11 @@ public class KeyService {
         jdbc.update("update key_record set available_quantity = ?, borrower = ?, borrowed_at = ?, returned_at = null, "
                         + "due_at = ?, status = 'LENT' where id = ?",
                 after, who, now, due, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "KEY_BORROW", "key_record:" + id,
-                "borrower=" + who + ",qty=" + qty + ",dueAt=" + due);
         return detail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "key", action = "KEY_RETURN", target = "key_record")
     public Map<String, Object> returnKey(Long id, Integer quantity) {
         Map<String, Object> old = detail(id);
         if (!"LENT".equals(old.get("status"))) {
@@ -205,8 +204,6 @@ public class KeyService {
         String newStatus = after >= total ? "IN_STOCK" : "LENT";
         jdbc.update("update key_record set available_quantity = ?, returned_at = ?, due_at = ?, status = ? where id = ?",
                 after, now, newStatus.equals("IN_STOCK") ? null : old.get("due_at"), newStatus, id);
-        auditLogService.record(ownershipChecker.currentUserId(), "KEY_RETURN", "key_record:" + id,
-                "qty=" + qty + ",status=" + newStatus);
         return detail(id);
     }
 

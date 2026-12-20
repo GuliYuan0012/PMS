@@ -116,7 +116,7 @@ class ExportApiTest {
         assertThat(audits).isEqualTo(1);
         String detail = jdbc.queryForObject(
                 "select detail_json from audit_logs where action = 'EXPORT_BILLS' order by id desc limit 1", String.class);
-        assertThat(detail).contains("rows=1").contains("period=2041-01");
+        assertThat(detail).contains("period=2041-01").contains("success: true");
     }
 
     @Test

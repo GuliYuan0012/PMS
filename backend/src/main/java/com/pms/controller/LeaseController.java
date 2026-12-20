@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.service.LeaseService;
 import jakarta.validation.Valid;
@@ -97,6 +98,7 @@ public class LeaseController {
 
     @PostMapping("/contracts/expiry-check")
     @PreAuthorize("hasAuthority('lease:manage')")
+    @Audit(module = "lease", action = "LEASE_EXPIRY_CHECK", target = "lease_contract", idParam = -2)
     public ApiResponse<Map<String, Object>> expiryCheck() {
         return ApiResponse.ok(service.runExpiryCheck());
     }

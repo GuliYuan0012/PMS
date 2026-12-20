@@ -1,5 +1,6 @@
 package com.pms.controller;
 
+import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.service.FlowEngine;
 import java.util.List;
@@ -30,6 +31,7 @@ public class FlowController {
 
     @PostMapping("/reload")
     @PreAuthorize("hasAuthority('config:manage')")
+    @Audit(module = "flow", action = "FLOW_RELOAD", target = "flow_config", idParam = -2)
     public ApiResponse<Map<String, Object>> reload() {
         flowEngine.reload();
         return ApiResponse.ok(Map.of("reloaded", true));

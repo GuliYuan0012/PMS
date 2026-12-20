@@ -1,5 +1,6 @@
 package com.pms.service.impl;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.dto.request.LoginRequest;
@@ -75,6 +76,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
+    @Audit(module = "auth", action = "USER_REGISTER", target = "sys_user")
     public UserInfoResponse register(RegisterRequest request) {
         if (userRepository.existsByPhone(request.phone())) {
             throw new BizException(ErrorCode.STATE_CONFLICT, "该学号已注册");
@@ -88,7 +90,6 @@ public class AuthServiceImpl implements AuthService {
         user.setStatus("ACTIVE");
         SysUser saved = userRepository.save(user);
         log.info("新用户注册: id={}, phone={}", saved.getId(), saved.getPhone());
-        auditLogService.record(saved.getId(), "USER_REGISTER", "sys_user:" + saved.getId(), "phone=" + saved.getPhone() + ",role=RESIDENT");
         return toUserInfo(saved);
     }
 

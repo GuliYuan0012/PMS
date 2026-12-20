@@ -1,5 +1,6 @@
 package com.pms.service;
 
+import com.pms.audit.Audit;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
@@ -145,6 +146,7 @@ public class LeaseService {
     // ---------------- 写操作 ----------------
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "lease", action = "LEASE_CREATE", target = "lease_contract")
     public Map<String, Object> create(String lessorName, Long houseId, Long lesseeResidentId, LocalDate startDate,
                                       LocalDate endDate, Long rentFen, Long depositFen, String payCycle,
                                       List<String> attachments) {
@@ -175,12 +177,11 @@ public class LeaseService {
         // 附件 URL 统一登记到 attachment 表（biz_type=LEASE, biz_id=合同ID）
         fileService.registerUrls("LEASE", id, urls, ownershipChecker.currentUserId());
         flowEngine.transition("LEASE_CONTRACT", id, "", "CREATE", "创建合同");
-        auditLogService.record(ownershipChecker.currentUserId(), "LEASE_CREATE", "lease_contract:" + id,
-                "house=" + houseId + ",lessor=" + lessor + ",rentFen=" + rentFen);
         return detail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "lease", action = "LEASE_UPDATE", target = "lease_contract")
     public Map<String, Object> update(Long id, String lessorName, Long lesseeResidentId, LocalDate startDate,
                                       LocalDate endDate, Long rentFen, Long depositFen, String payCycle,
                                       List<String> attachments) {
@@ -211,12 +212,12 @@ public class LeaseService {
                 lessor, lesseeResidentId, startDate, endDate, rentFen, deposit, cycle, urls, id);
         // 更新后同步登记附件
         fileService.registerUrls("LEASE", id, urls, ownershipChecker.currentUserId());
-        auditLogService.record(ownershipChecker.currentUserId(), "LEASE_UPDATE", "lease_contract:" + id, lessor);
         return detail(id);
     }
 
     /** 终止合同：状态置 TERMINATED，并释放房屋状态（OCCUPIED/NORMAL -> VACANT）。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "lease", action = "LEASE_TERMINATE", target = "lease_contract")
     public Map<String, Object> terminate(Long id) {
         Map<String, Object> old = detail(id);
         String from = String.valueOf(old.get("status"));
@@ -224,20 +225,17 @@ public class LeaseService {
         Long houseId = ((Number) old.get("house_id")).longValue();
         jdbc.update("update lease_contract set status = ?, terminated_at = now() where id = ?", to, id);
         jdbc.update("update house set status = 'VACANT' where id = ? and status in ('NORMAL','OCCUPIED')", houseId);
-        auditLogService.record(ownershipChecker.currentUserId(), "LEASE_TERMINATE", "lease_contract:" + id,
-                "house=" + houseId + ",releaseHouse=VACANT");
         return detail(id);
     }
 
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "lease", action = "LEASE_DELETE", target = "lease_contract")
     public void delete(Long id) {
         Map<String, Object> old = detail(id);
         if ("ACTIVE".equals(old.get("status"))) {
             throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "生效中的合同不能删除，请先终止");
         }
         jdbc.update("delete from lease_contract where id = ?", id);
-        auditLogService.record(ownershipChecker.currentUserId(), "LEASE_DELETE", "lease_contract:" + id,
-                "house=" + old.get("house_id"));
     }
 
     // ---------------- 定时任务：到期提醒 / 自动到期 ----------------
@@ -307,6 +305,7 @@ public class LeaseService {
 
     /** 按合同周期生成租金账单；金额使用合同租金，费用项复用 fee_item「租金」。 */
     @Transactional(rollbackFor = Exception.class)
+    @Audit(module = "lease", action = "LEASE_BILL_GENERATE", target = "lease_contract")
     public Map<String, Object> generateBills(Long contractId) {
         Map<String, Object> c = detail(contractId);
         if (!"ACTIVE".equals(c.get("status"))) {
@@ -345,8 +344,6 @@ public class LeaseService {
             }
             cur = cur.plusMonths(step);
         }
-        auditLogService.record(ownershipChecker.currentUserId(), "LEASE_BILL_GENERATE", "lease_contract:" + contractId,
-                "periods=" + String.join(",", periods) + ",created=" + created + ",skipped=" + skipped);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("contractId", contractId);
         out.put("periods", periods);
