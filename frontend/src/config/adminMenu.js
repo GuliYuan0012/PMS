@@ -80,7 +80,6 @@ export const ADMIN_MENU_GROUPS = Object.freeze([
         roles: ['ADMIN'],
         items: [
           { key: 'jobs', label: '定时任务', icon: 'clock', path: '/admin/jobs' },
-          { key: 'audit-logs', label: '审计日志', icon: 'list', path: '/admin/audit-logs' },
           { key: 'login-logs', label: '登录日志', icon: 'list', path: '/admin/login-logs' }
         ]
       }
