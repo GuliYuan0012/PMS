@@ -16,7 +16,6 @@ export const ADMIN_MENU_GROUPS = Object.freeze([
       { key: 'bills', label: '费用管理', icon: 'receipt', path: '/admin/bills' },
       { key: 'visitors', label: '访客审核', icon: 'users', path: '/admin/visitors' },
       { key: 'inspections', label: '巡检任务', icon: 'clipboard', path: '/admin/inspections' },
-      { key: 'parking', label: '停车管理', icon: 'compass', path: '/admin/parking' },
       { key: 'notices', label: '公告管理', icon: 'megaphone', path: '/admin/notices' }
     ]
   },

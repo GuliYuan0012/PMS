@@ -210,12 +210,6 @@ const routes = [
     meta: { title: '登录日志', requiresAuth: true, roles: ['ADMIN'] }
   },
   {
-    path: '/admin/parking',
-    name: 'admin-parking',
-    component: () => import('@/views/PlaceholderView.vue'),
-    meta: { title: '停车管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
-  },
-  {
     path: '/admin/audit-logs',
     name: 'admin-audit-logs',
     component: () => import('@/views/PlaceholderView.vue'),
