@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { unreadNotificationCount } from '@/api/notification'
+import { myHouses } from '@/api/visitor'
 import MyCreditView from '@/views/MyCreditView.vue'
 import ProfileQuickEntry from '@/components/ProfileQuickEntry.vue'
 
@@ -21,42 +22,73 @@ const roleTagType = computed(() => ({
   ADMIN: 'warning'
 })[auth.role] || 'info')
 
-const staffRoleLabel = computed(() => ({
-  MANAGER: '物业经理',
-  FINANCE: '收费员',
-  WORKER: '维修工'
-})[auth.user?.staffRole] || '')
-
 const avatarText = computed(() => (auth.user?.realName || '用').slice(0, 1))
 const unreadCount = ref(0)
+const houses = ref([])
+const housesLoading = ref(false)
+
+function houseLabel(house) {
+  const building = house.building_no ? `${house.building_no}栋` : ''
+  const unit = house.unit_no ? `${house.unit_no}单元` : ''
+  const room = house.room_no || ''
+  return `${building}${unit}${room}` || `房屋 #${house.id}`
+}
+
+const houseInfo = computed(() => {
+  if (auth.role !== 'RESIDENT') return '暂未绑定房屋'
+  if (housesLoading.value) return '房屋信息加载中'
+  if (!houses.value.length) return '暂未绑定房屋'
+  return houses.value.map(houseLabel).join('、')
+})
 
 const quickEntries = computed(() => {
-  const resident = auth.role === 'RESIDENT'
+  const messages = {
+    key: 'messages',
+    title: '消息通知',
+    description: '查看业务提醒',
+    icon: 'bell',
+    path: '/messages',
+    badge: unreadCount.value
+  }
+  if (auth.role === 'RESIDENT') {
+    return [
+      {
+        key: 'repairs',
+        title: '我的报修',
+        description: '查看报修进度',
+        icon: 'wrench',
+        path: '/my/repairs',
+        badge: 0
+      },
+      {
+        key: 'bills',
+        title: '我的账单',
+        description: '查看并缴纳账单',
+        icon: 'receipt',
+        path: '/my/bills',
+        badge: 0
+      },
+      messages
+    ]
+  }
   return [
     {
-      key: 'messages',
-      title: '消息',
-      description: '查看业务提醒与未读消息',
-      icon: 'bell',
-      path: '/messages',
-      badge: unreadCount.value
+      key: 'orders',
+      title: '工单管理',
+      description: '处理住户报修与派单',
+      icon: 'wrench',
+      path: '/admin/orders',
+      badge: 0
     },
     {
       key: 'bills',
-      title: '账单',
-      description: resident ? '查看并缴纳物业费' : '查看费用与缴费流水',
+      title: '费用管理',
+      description: '查看费用与缴费流水',
       icon: 'receipt',
-      path: resident ? '/my/bills' : '/admin/bills',
+      path: '/admin/bills',
       badge: 0
     },
-    {
-      key: 'orders',
-      title: '工单',
-      description: resident ? '查看工单与报修进度' : '审核住户报修与派单',
-      icon: 'wrench',
-      path: resident ? '/orders' : '/admin/orders',
-      badge: 0
-    }
+    messages
   ]
 })
 
@@ -64,13 +96,35 @@ function go(entry) {
   router.push(entry.path)
 }
 
-onMounted(async () => {
+async function loadHouses() {
+  if (auth.role !== 'RESIDENT') return
+  housesLoading.value = true
+  try {
+    const data = await myHouses()
+    houses.value = Array.isArray(data) ? data : []
+  } catch {
+    houses.value = []
+  } finally {
+    housesLoading.value = false
+  }
+}
+
+async function loadUnread() {
   try {
     const r = await unreadNotificationCount()
     unreadCount.value = r?.count || 0
   } catch {
     unreadCount.value = 0
   }
+}
+
+function handleLogout() {
+  auth.logout()
+  router.replace('/login')
+}
+
+onMounted(async () => {
+  await Promise.allSettled([loadHouses(), loadUnread()])
 })
 </script>
 
@@ -78,10 +132,10 @@ onMounted(async () => {
   <div class="page profile-page">
     <div class="page-head">
       <h2 class="page-title">个人中心</h2>
-      <p class="page-subtitle">账号信息、快捷入口与我的信用</p>
+      <p class="page-subtitle">账号信息、常用入口与信用等级</p>
     </div>
 
-    <!-- 头像 / 昵称 / 角色标签 信息卡 -->
+    <!-- 顶部仅保留：头像 / 姓名 / 房屋信息 / 角色标签 -->
     <el-card shadow="never" class="profile-card">
       <div class="profile-head">
         <div class="avatar" aria-hidden="true">{{ avatarText }}</div>
@@ -90,22 +144,13 @@ onMounted(async () => {
             <span class="profile-name">{{ auth.user?.realName || '—' }}</span>
             <el-tag size="small" :type="roleTagType" effect="plain" round>{{ roleLabel }}</el-tag>
           </div>
-          <div class="profile-meta">
-            <span>手机号 {{ auth.user?.phone || '—' }}</span>
-            <span v-if="staffRoleLabel">岗位 {{ staffRoleLabel }}</span>
-          </div>
+          <div v-if="houseInfo" class="profile-house">{{ houseInfo }}</div>
         </div>
       </div>
     </el-card>
 
-    <!-- 消息 / 账单 / 工单 快捷入口 -->
+    <!-- 仅保留三个入口：我的报修 / 我的账单 / 消息通知 -->
     <el-card shadow="never" class="quick-card">
-      <template #header>
-        <div class="section-head">
-          <span>快捷入口</span>
-          <span class="section-hint">消息 · 账单 · 工单</span>
-        </div>
-      </template>
       <div class="quick-grid">
         <ProfileQuickEntry
           v-for="entry in quickEntries"
@@ -119,8 +164,13 @@ onMounted(async () => {
       </div>
     </el-card>
 
-    <!-- 信用信息卡 + 五维进度条 + 改进建议（仅本人数据） -->
+    <!-- 信用只展示等级徽章 + 一句话建议 -->
     <MyCreditView />
+
+    <!-- 退出登录固定放最底部 -->
+    <div class="logout-wrap">
+      <el-button class="logout-button" type="danger" plain @click="handleLogout">退出登录</el-button>
+    </div>
   </div>
 </template>
 
@@ -167,34 +217,25 @@ onMounted(async () => {
   font-weight: var(--pms-font-weight-semibold);
   color: var(--pms-color-text);
 }
-.profile-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--pms-spacing-8);
-  flex-wrap: wrap;
+.profile-house {
   margin-top: var(--pms-spacing-4);
-  color: var(--pms-color-text-muted);
-  font-size: var(--pms-font-size-12);
-}
-.section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--pms-spacing-8);
-  flex-wrap: wrap;
-  font-size: var(--pms-font-size-16);
-  font-weight: var(--pms-font-weight-semibold);
-  color: var(--pms-color-text);
-}
-.section-hint {
-  color: var(--pms-color-text-muted);
-  font-size: var(--pms-font-size-12);
-  font-weight: var(--pms-font-weight-regular);
+  color: var(--pms-color-text-secondary);
+  font-size: var(--pms-font-size-14);
+  line-height: 1.5;
+  word-break: break-word;
 }
 .quick-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--pms-spacing-12);
+}
+.logout-wrap {
+  margin-top: var(--pms-spacing-8);
+  padding-bottom: var(--pms-spacing-8);
+}
+.logout-button {
+  width: 100%;
+  height: 44px;
 }
 
 @media (max-width: 767.98px) {
