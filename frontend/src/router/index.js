@@ -77,7 +77,7 @@ const routes = [
     path: '/admin/visitors',
     name: 'admin-visitors',
     component: () => import('@/views/AdminVisitorsView.vue'),
-    meta: { title: '访客管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+    meta: { title: '访客审核', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
   {
     path: '/invoices',
@@ -160,6 +160,12 @@ const routes = [
     name: 'admin-devices',
     component: () => import('@/views/AdminDevicesView.vue'),
     meta: { title: '设备管理', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
+  },
+  {
+    path: '/admin/inspections/submit',
+    name: 'admin-inspection-submit',
+    component: () => import('@/views/InspectionSubmitView.vue'),
+    meta: { title: '巡检提交', requiresAuth: true, roles: ['STAFF', 'ADMIN'] }
   },
   {
     path: '/admin/inspections',

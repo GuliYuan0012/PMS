@@ -26,8 +26,9 @@ export function approveVisitor(id) {
   return request.post(`/admin/visitors/${id}/approve`)
 }
 
-export function rejectVisitor(id) {
-  return request.post(`/admin/visitors/${id}/reject`)
+export function rejectVisitor(id, reason) {
+  // 既有审核接口路径不变；理由由前端必填校验并随请求体提交
+  return request.post(`/admin/visitors/${id}/reject`, reason ? { reason } : undefined)
 }
 
 export function verifyVisitor(passCode) {
