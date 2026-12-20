@@ -93,9 +93,13 @@ class PaymentOrderApiTest {
         jdbc.update("INSERT IGNORE INTO role_permissions (role, permission_code) VALUES (?, ?)", role, code);
     }
 
-    /** 插入一套账单；period 用随机月避免唯一键冲突。 */
+    /** 账单序号：每次插入使用递增的唯一账期（年份 2000+seq），避免随机数碰撞导致 uk_active_bill 重复。 */
+    private static final java.util.concurrent.atomic.AtomicInteger BILL_SEQ =
+            new java.util.concurrent.atomic.AtomicInteger(0);
+
+    /** 插入一套账单；period 为独立 fixture 的唯一账期。 */
     private long insertBill(String status) {
-        String period = "20" + (10 + (int) (Math.random() * 80)) + "-01";
+        String period = String.format("%04d-01", 2000 + BILL_SEQ.getAndIncrement());
         jdbc.update("INSERT INTO bill (house_id, fee_item_id, `period`, amount_fen, paid_fen, "
                         + "snapshot_area, snapshot_price_fen, due_date, status) VALUES (?,?,?,?,?,?,?,?,?)",
                 1L, 1L, period, 10000L, 0L, new BigDecimal("100.00"), 100L,

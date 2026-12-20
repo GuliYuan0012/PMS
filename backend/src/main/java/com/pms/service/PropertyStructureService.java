@@ -103,6 +103,13 @@ public class PropertyStructureService {
         return result;
     }
 
+    /** 房产写操作统一小区隔离校验（与 DataScopeService 公共层一致）。 */
+    private void checkProjectScope(Long projectId) {
+        if (projectId != null && !dataScopeService.isWithinScope(projectId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "无权操作其它小区的房产数据");
+        }
+    }
+
     // ---------------- 楼栋 ----------------
 
     @Transactional(rollbackFor = Exception.class)
@@ -116,6 +123,7 @@ public class PropertyStructureService {
         if (projectExists == null || projectExists == 0) {
             throw new BizException(ErrorCode.NOT_FOUND, "小区不存在");
         }
+        checkProjectScope(projectId);
         Integer dup = jdbc.queryForObject(
                 "select count(*) from building where project_id = ? and name = ?", Integer.class, projectId, name.trim());
         if (dup != null && dup > 0) {
@@ -142,6 +150,7 @@ public class PropertyStructureService {
             throw new BizException(ErrorCode.NOT_FOUND, "楼栋不存在");
         }
         Long projectId = ((Number) rows.get(0).get("project_id")).longValue();
+        checkProjectScope(projectId);
         String newName = (name == null || name.isBlank()) ? (String) rows.get(0).get("name") : name.trim();
         Integer dup = jdbc.queryForObject(
                 "select count(*) from building where project_id = ? and name = ? and id <> ?",
@@ -173,15 +182,17 @@ public class PropertyStructureService {
     @Transactional(rollbackFor = Exception.class)
     @Audit(module = "property", action = "BUILDING_DELETE", target = "building")
     public void deleteBuilding(Long id) {
+        List<Map<String, Object>> buildingRows = jdbc.queryForList(
+                "select project_id from building where id = ?", id);
+        if (buildingRows.isEmpty()) {
+            throw new BizException(ErrorCode.NOT_FOUND, "楼栋不存在");
+        }
+        checkProjectScope(((Number) buildingRows.get(0).get("project_id")).longValue());
         Integer roomCount = jdbc.queryForObject(
                 "select count(*) from house h join unit u on u.id = h.unit_id where u.building_id = ?",
                 Integer.class, id);
         if (roomCount != null && roomCount > 0) {
             throw new BizException(ErrorCode.BUSINESS_RULE, "该楼栋下仍有 " + roomCount + " 个房间，禁止删除");
-        }
-        Integer exists = jdbc.queryForObject("select count(*) from building where id = ?", Integer.class, id);
-        if (exists == null || exists == 0) {
-            throw new BizException(ErrorCode.NOT_FOUND, "楼栋不存在");
         }
         jdbc.update("delete from unit where building_id = ?", id);
         jdbc.update("delete from building where id = ?", id);
@@ -199,6 +210,7 @@ public class PropertyStructureService {
         if (buildingExists == null || buildingExists == 0) {
             throw new BizException(ErrorCode.NOT_FOUND, "楼栋不存在");
         }
+        checkProjectScope(jdbc.queryForObject("select project_id from building where id = ?", Long.class, buildingId));
         Integer dup = jdbc.queryForObject(
                 "select count(*) from unit where building_id = ? and name = ?",
                 Integer.class, buildingId, name.trim());
@@ -227,6 +239,8 @@ public class PropertyStructureService {
         }
         Long buildingId = jdbc.queryForObject(
                 "select building_id from unit where id = ?", Long.class, id);
+        checkProjectScope(jdbc.queryForObject(
+                "select project_id from building where id = ?", Long.class, buildingId));
         jdbc.update("delete from unit where id = ?", id);
         jdbc.update("update building set unit_count = (select count(*) from unit where building_id = ?) where id = ?",
                 buildingId, buildingId);
@@ -286,6 +300,7 @@ public class PropertyStructureService {
             throw new BizException(ErrorCode.PARAM_INVALID, "建筑面积必须大于 0");
         }
         Map<String, Object> unit = unitInfo(unitId);
+        checkProjectScope(((Number) unit.get("project_id")).longValue());
         String type = (roomType == null || roomType.isBlank()) ? "RESIDENTIAL" : roomType;
         if (!ROOM_TYPES.contains(type)) {
             throw new BizException(ErrorCode.PARAM_INVALID, "房屋类型只能是 RESIDENTIAL / SHOP / PARKING");
@@ -321,6 +336,11 @@ public class PropertyStructureService {
         }
         Map<String, Object> row = rows.get(0);
         Long unitId = row.get("unit_id") == null ? null : ((Number) row.get("unit_id")).longValue();
+        if (unitId != null) {
+            checkProjectScope(jdbc.queryForObject(
+                    "select b.project_id from unit u join building b on b.id = u.building_id where u.id = ?",
+                    Long.class, unitId));
+        }
         String newNo = (roomNo == null || roomNo.isBlank()) ? (String) row.get("room_no") : roomNo.trim();
         String type = (roomType == null || roomType.isBlank()) ? (String) row.get("room_type") : roomType;
         String st = (status == null || status.isBlank()) ? (String) row.get("status") : status;
@@ -355,6 +375,9 @@ public class PropertyStructureService {
         if (exists == null || exists == 0) {
             throw new BizException(ErrorCode.NOT_FOUND, "房间不存在");
         }
+        checkProjectScope(jdbc.queryForObject(
+                "select b.project_id from house h join unit u on u.id = h.unit_id "
+                        + "join building b on b.id = u.building_id where h.id = ?", Long.class, id));
         Integer owners = jdbc.queryForObject(
                 "select count(*) from resident where house_id = ? and status = 'ACTIVE'", Integer.class, id);
         if (owners != null && owners > 0) {
