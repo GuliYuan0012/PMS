@@ -34,7 +34,7 @@ echo "[1/3] 备份数据库 ${DB_NAME} ..."
 # MYSQL_PWD 传密码，避免命令行明文与 "Using a password" 警告
 docker compose exec -T -e MYSQL_PWD="$DB_PASSWORD" mysql \
   mysqldump -u"$DB_USERNAME" \
-  --single-transaction --routines --triggers \
+  --single-transaction --routines --triggers --no-tablespaces \
   --default-character-set=utf8mb4 "$DB_NAME" \
   | gzip > "${BACKUP_DIR}/db_${STAMP}.sql.gz"
 

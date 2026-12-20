@@ -99,20 +99,32 @@ public class DataSeeder implements CommandLineRunner {
                 {"装修管理费", "FIXED", "50000"},
                 {"公共维修基金", "FIXED", "10000"}
         };
-        for (int i = 0; i < items.length; i++) {
-            jdbc.update("INSERT INTO fee_item (id, name, charge_type, unit_price_fen) VALUES (?, ?, ?, ?)",
-                    i + 1L, items[i][0], items[i][1], Long.parseLong(items[i][2]));
+        // 幂等且兼容迁移预置：V24/V26/V27 会先插入租金/装修押金/账户充值，不能假设 id 1~10 为空
+        for (String[] item : items) {
+            Integer exists = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM fee_item WHERE name = ?", Integer.class, item[0]);
+            if (exists == null || exists == 0) {
+                jdbc.update("INSERT INTO fee_item (name, charge_type, unit_price_fen, enabled) VALUES (?, ?, ?, 1)",
+                        item[0], item[1], Long.parseLong(item[2]));
+            }
         }
     }
 
-    /** 12 套房屋（2 栋 × 6 套）。 */
+    /** 12 套房屋（2 栋 × 6 套），并建立 小区→楼栋→单元→房间 层级（V13/V14 在干净库上早于种子执行）。 */
     private void seedHouses() {
+        for (long b = 1; b <= 2; b++) {
+            jdbc.update("INSERT INTO building (id, project_id, name, floor_count, unit_count) VALUES (?, 1, ?, 6, 1)",
+                    b, String.valueOf(b));
+            jdbc.update("INSERT INTO unit (id, building_id, name) VALUES (?, ?, '1')", b, b);
+        }
         String[] rooms = {"101", "102", "103", "201", "202", "203"};
         long id = 1;
-        for (String building : new String[]{"1", "2"}) {
+        for (long building = 1; building <= 2; building++) {
             for (String room : rooms) {
-                jdbc.update("INSERT INTO house (id, building_no, unit_no, room_no, area, status) VALUES (?, ?, ?, ?, ?, ?)",
-                        id, building, "1", room, new BigDecimal("89.50").add(BigDecimal.valueOf(id)), "NORMAL");
+                jdbc.update("INSERT INTO house (id, project_id, unit_id, building_no, unit_no, room_no, area, status) "
+                                + "VALUES (?, 1, ?, ?, '1', ?, ?, 'NORMAL')",
+                        id, building, String.valueOf(building), room,
+                        new BigDecimal("89.50").add(BigDecimal.valueOf(id)));
                 id++;
             }
         }
@@ -168,10 +180,14 @@ public class DataSeeder implements CommandLineRunner {
     /** 12 张账单，覆盖 DRAFT / PENDING / PARTIAL / PAID / OVERDUE 五种状态。 */
     private void seedBills() {
         String[] statuses = {"DRAFT", "PENDING", "PARTIAL", "PAID", "OVERDUE"};
+        String[] feeNames = {"物业费", "电梯运行费", "公共能耗公摊", "水费", "电费",
+                "停车费", "垃圾处理费", "门禁卡工本费", "装修管理费", "公共维修基金"};
         for (int i = 1; i <= 12; i++) {
             String status = statuses[(i - 1) % statuses.length];
             long houseId = i;
-            long feeItemId = ((i - 1) % 10) + 1L;
+            long feeItemId = jdbc.queryForObject(
+                    "SELECT id FROM fee_item WHERE name = ? ORDER BY id LIMIT 1",
+                    Long.class, feeNames[(i - 1) % feeNames.length]);
             long amount = 25_000L + (long) i * 1_000;
             long paid = switch (status) {
                 case "PARTIAL" -> amount / 2;
