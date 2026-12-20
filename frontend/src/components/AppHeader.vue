@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useBreakpoint } from '@/composables/useBreakpoint'
@@ -60,6 +60,11 @@ async function loadProjects() {
   }
 }
 
+function onUnreadChanged(event) {
+  const value = Number(event?.detail)
+  if (Number.isFinite(value)) unreadCount.value = value
+}
+
 async function loadUnread() {
   if (!auth.isLoggedIn) {
     unreadCount.value = 0
@@ -116,6 +121,8 @@ watch(
     if (auth.isLoggedIn) loadUnread()
   }
 )
+onMounted(() => window.addEventListener('pms:unread-changed', onUnreadChanged))
+onBeforeUnmount(() => window.removeEventListener('pms:unread-changed', onUnreadChanged))
 </script>
 
 <template>

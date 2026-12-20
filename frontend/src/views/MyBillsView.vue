@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { myBills, myPaymentsAll, payBill } from '@/api/bill'
 import { isBillUnpaid } from '@/config/statusMap'
@@ -8,6 +9,7 @@ import { PAYMENT_CHANNEL, label } from '@/utils/labels'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 
+const route = useRoute()
 const loading = ref(false)
 const list = ref([])
 const refundByBill = ref({})
@@ -112,7 +114,23 @@ async function confirmPay() {
   }
 }
 
-onMounted(load)
+function openBillFromQuery() {
+  const billId = Number(route.query.billId)
+  if (!Number.isFinite(billId) || billId <= 0) return
+  const target = list.value.find((bill) => Number(bill.id) === billId)
+  if (!target) return
+  if (target.status === 'PAID') {
+    activeTab.value = 'history'
+    return
+  }
+  activeTab.value = 'current'
+  if (payable(target)) openPay(target)
+}
+
+onMounted(async () => {
+  await load()
+  openBillFromQuery()
+})
 </script>
 
 <template>

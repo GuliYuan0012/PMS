@@ -184,6 +184,11 @@ async function cancelFromProgress() {
 onMounted(async () => {
   await load()
   if (route.query.new === '1') router.replace('/my/repairs/new')
+  const progressId = Number(route.query.progressId)
+  if (Number.isFinite(progressId) && progressId > 0) {
+    const target = list.value.find((order) => Number(order.id) === progressId)
+    if (target) openProgress(target)
+  }
 })
 </script>
 
