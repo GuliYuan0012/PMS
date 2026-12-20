@@ -2,7 +2,10 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { myNotices, noticeDetail } from '@/api/notice'
+import { useRouter } from 'vue-router'
+import EmptyState from '@/components/EmptyState.vue'
 
+const router = useRouter()
 const loading = ref(false)
 const list = ref([])
 const total = ref(0)
@@ -51,6 +54,14 @@ onMounted(load)
     </div>
 
     <el-table v-loading="loading" :data="list" stripe empty-text="暂无公告">
+      <template #empty>
+        <EmptyState
+          title="暂无公告"
+          description="物业发布的停水停电、缴费和检修通知会显示在这里。"
+          action-text="返回首页"
+          @action="router.push('/home')"
+        />
+      </template>
       <el-table-column label="标题" min-width="200">
         <template #default="{ row }">
           <el-link type="primary" :underline="false" @click="openDetail(row)">{{ row.title }}</el-link>

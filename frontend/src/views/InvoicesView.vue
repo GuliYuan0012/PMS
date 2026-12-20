@@ -4,9 +4,12 @@ import { ElMessage } from 'element-plus'
 import request from '@/api/request'
 import { applyInvoice, myInvoices } from '@/api/invoice'
 import StatusBadge from '@/components/StatusBadge.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import { statusLabel } from '@/config/statusMap'
+import { useRouter } from 'vue-router'
 
 const TYPE = { NORMAL: '普票', SPECIAL: '专票' }
+const router = useRouter()
 
 const loading = ref(false)
 const list = ref([])
@@ -106,6 +109,14 @@ onMounted(load)
     </div>
 
     <el-table v-loading="loading" :data="list" stripe empty-text="暂无发票">
+      <template #empty>
+        <EmptyState
+          title="暂无发票"
+          description="缴费成功后可以在这里申请开票，并查看物业开票进度。"
+          action-text="去缴费"
+          @action="router.push('/my/bills')"
+        />
+      </template>
       <el-table-column prop="id" label="发票ID" width="80" />
       <el-table-column prop="title" label="抬头" min-width="140" show-overflow-tooltip />
       <el-table-column label="金额" width="100">

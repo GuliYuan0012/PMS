@@ -486,8 +486,13 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div v-loading="loading" class="dashboard-body">
-      <el-empty v-if="!data && !loading" description="暂无看板数据，请调整时间范围后重试" />
+    <div v-loading="loading && !!data" class="dashboard-body">
+      <div v-if="loading && !data" class="metrics dashboard-metrics-skeleton" aria-label="加载中">
+        <el-card v-for="i in 6" :key="i" shadow="never" class="metric-skeleton">
+          <el-skeleton animated :rows="2" />
+        </el-card>
+      </div>
+      <el-empty v-else-if="!data" description="暂无看板数据，请调整时间范围后重试" />
 
       <template v-if="data">
         <div class="metrics">
@@ -576,6 +581,8 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--pms-spacing-16);
 }
+.metric-skeleton { border-radius: var(--pms-radius-lg); }
+.metric-skeleton :deep(.el-card__body) { padding: var(--pms-spacing-16); }
 .charts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

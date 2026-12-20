@@ -12,6 +12,7 @@ import { formatDateTime, formatMoney } from '@/utils/format'
 const TYPE = { NORMAL: '普票', SPECIAL: '专票' }
 
 const loading = ref(false)
+const actingId = ref(null)
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -73,6 +74,7 @@ function onPageChange({ page: nextPage, pageSize: nextSize }) {
 }
 
 async function issue(row) {
+  if (actingId.value) return
   let invoiceNo
   try {
     const res = await ElMessageBox.prompt(`为「${row.title}」开具发票（金额 ${formatMoney(row.amount_fen)}）`, '开具发票', {
@@ -83,16 +85,20 @@ async function issue(row) {
   } catch {
     return
   }
+  actingId.value = row.id
   try {
     await issueInvoice(row.id, invoiceNo.trim())
     ElMessage.success('已开票')
     await load()
   } catch {
     // 拦截器已提示（发票号重复等）
+  } finally {
+    actingId.value = null
   }
 }
 
 async function cancel(row) {
+  if (actingId.value) return
   let remark
   try {
     const res = await ElMessageBox.prompt(DANGER_CONFIRM.cancelInvoice(row.id, row.title), '作废发票', {
@@ -103,22 +109,25 @@ async function cancel(row) {
   } catch {
     return
   }
+  actingId.value = row.id
   try {
     await cancelInvoice(row.id, remark || null)
     ElMessage.success('已作废')
     await load()
   } catch {
     // 拦截器已提示
+  } finally {
+    actingId.value = null
   }
 }
 
 function rowActions(row) {
   const actions = []
   if (row.status === 'PENDING') {
-    actions.push({ key: 'issue', label: '开票', icon: 'check', type: 'success', confirm: false })
+    actions.push({ key: 'issue', label: '开票', icon: 'check', type: 'success', loading: Number(actingId.value) === Number(row.id), confirm: false })
   }
   if (row.status !== 'CANCELED') {
-    actions.push({ key: 'cancel', label: '作废', icon: 'x', type: 'danger', confirm: false })
+    actions.push({ key: 'cancel', label: '作废', icon: 'x', type: 'danger', loading: Number(actingId.value) === Number(row.id), confirm: false })
   }
   return actions
 }
@@ -141,11 +150,13 @@ onMounted(load)
     :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
     :hide-on-single-page="true"
     empty-text="暂无发票"
-    empty-hint="可调整状态/关键字筛选；作废后该缴费可重新申请开票"
+    empty-hint="住户提交开票申请后会显示在这里。"
     :active-filter-count="activeFilterCount"
+    :filtered="activeFilterCount > 0"
     :actions-width="80"
     @search="search"
     @reset="reset"
+    @clear-filters="reset"
     @page-change="onPageChange"
   >
     <template #filters>

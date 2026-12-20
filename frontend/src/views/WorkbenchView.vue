@@ -149,8 +149,13 @@ onMounted(load)
       <p class="page-subtitle">今天要处理的事（{{ today }}）</p>
     </div>
 
-    <div v-loading="loading" class="workbench-body">
-      <div v-if="cards.length" class="task-grid">
+    <div class="workbench-body" :aria-busy="loading">
+      <div v-if="loading" class="task-grid" aria-label="加载中">
+        <div v-for="i in 4" :key="i" class="task-card task-card--skeleton">
+          <el-skeleton animated :rows="3" />
+        </div>
+      </div>
+      <div v-else-if="cards.length" class="task-grid">
         <WorkbenchTaskCard
           v-for="card in cards"
           :key="card.key"
@@ -158,7 +163,7 @@ onMounted(load)
           @open="openTask"
         />
       </div>
-      <div v-else-if="!loading" class="workbench-empty">
+      <div v-else class="workbench-empty">
         <p class="workbench-empty__title">今日暂无待办</p>
         <p class="workbench-empty__hint">有新的待处理事项会出现在这里</p>
       </div>
@@ -177,6 +182,16 @@ onMounted(load)
 }
 .workbench-body {
   min-height: 180px;
+}
+.task-card--skeleton {
+  min-height: 128px;
+  padding: var(--pms-spacing-16);
+  border: 1px solid var(--pms-color-border);
+  border-radius: var(--pms-radius-lg);
+  background: var(--pms-color-surface);
+  cursor: default;
+  pointer-events: none;
+  box-shadow: none;
 }
 .task-grid {
   display: grid;

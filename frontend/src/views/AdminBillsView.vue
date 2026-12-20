@@ -212,6 +212,7 @@ async function submitReject() {
 // ---------------- 一键出账 ----------------
 const genDialog = ref(false)
 const generating = ref(false)
+const genProgress = ref({ done: 0, total: 0 })
 const feeItems = ref([])
 const genForm = reactive({ period: '' })
 const enabledFeeItems = computed(() => feeItems.value.filter((item) => item.enabled !== false))
@@ -261,6 +262,7 @@ async function doGenerate() {
     let success = 0
     let skipped = 0
     let failed = 0
+    genProgress.value = { done: 0, total: items.length }
     // 复用既有 /admin/bills/generate（单个费用项），按启用费用项逐个出账并汇总
     for (const item of items) {
       try {
@@ -272,6 +274,8 @@ async function doGenerate() {
         skipped += Number(r?.skipped || 0)
       } catch {
         failed += 1
+      } finally {
+        genProgress.value = { ...genProgress.value, done: genProgress.value.done + 1 }
       }
     }
     result.period = genForm.period
@@ -400,6 +404,10 @@ watch(
         </el-form-item>
       </el-form>
       <p class="dialog-hint">将为该账期下的 {{ enabledFeeItems.length }} 个启用费用项生成账单。</p>
+      <div v-if="generating" class="batch-progress">
+        <div class="batch-progress__label">出账进度 {{ genProgress.done }} / {{ genProgress.total }}</div>
+        <el-progress :percentage="genProgress.total ? Math.round((genProgress.done / genProgress.total) * 100) : 0" :show-text="false" :stroke-width="6" />
+      </div>
       <template #footer>
         <el-button @click="genDialog = false">取消</el-button>
         <el-button type="primary" :loading="generating" @click="doGenerate">确认出账</el-button>
@@ -457,6 +465,8 @@ watch(
 </template>
 
 <style scoped>
+.batch-progress { margin: var(--pms-spacing-8) 0 var(--pms-spacing-12); padding: var(--pms-spacing-8) var(--pms-spacing-12); background: var(--pms-color-surface-muted); border-radius: var(--pms-radius-md); }
+.batch-progress__label { margin-bottom: var(--pms-spacing-4); color: var(--pms-color-text-secondary); font-size: var(--pms-font-size-12); }
 .page {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -9,8 +9,17 @@ import {
   listRenovations, createRenovation, updateRenovation, deleteRenovation,
   reviewRenovation, patrolRenovation, renovationPatrols, acceptRenovation, violationRenovation
 } from '@/api/renovation'
+import EmptyState from '@/components/EmptyState.vue'
 
 const renovationStatusOptions = statusOptions('RENOVATION')
+const hasFilters = computed(() => Boolean(filter.status || filter.keyword.trim()))
+
+function clearFilters() {
+  filter.status = ''
+  filter.keyword = ''
+  page.value = 1
+  load()
+}
 
 const loading = ref(false)
 const list = ref([])
@@ -18,6 +27,10 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const filter = reactive({ status: '', keyword: '' })
+const actingId = ref(null)
+const reviewSaving = ref(false)
+const acceptSaving = ref(false)
+const violationSaving = ref(false)
 
 const houses = ref([])
 
@@ -134,6 +147,7 @@ function openReview(row) {
 }
 
 async function doReview() {
+  if (reviewSaving.value) return
   if (!reviewForm.approved) {
     try {
       await ElMessageBox.confirm(DANGER_CONFIRM.rejectRenovation(reviewTarget.value.id), '驳回确认', { type: 'warning' })
@@ -141,6 +155,7 @@ async function doReview() {
       return
     }
   }
+  reviewSaving.value = true
   try {
     await reviewRenovation(reviewTarget.value.id, { approved: reviewForm.approved, remark: reviewForm.remark || null })
     ElMessage.success(reviewForm.approved ? '已通过，房屋标记为装修中' : '已驳回')
@@ -148,6 +163,8 @@ async function doReview() {
     await load()
   } catch {
     // 拦截器已提示
+  } finally {
+    reviewSaving.value = false
   }
 }
 
@@ -187,10 +204,12 @@ function openAccept(row) {
 }
 
 async function doAccept() {
+  if (acceptSaving.value) return
   if (!acceptNote.value.trim()) {
     ElMessage.warning('请填写验收记录')
     return
   }
+  acceptSaving.value = true
   try {
     const r = await acceptRenovation(acceptTarget.value.id, { acceptanceNote: acceptNote.value })
     const refund = r.refund_payment_id ? `，押金退款流水 #${r.refund_payment_id}` : ''
@@ -199,6 +218,8 @@ async function doAccept() {
     await load()
   } catch {
     // 拦截器已提示
+  } finally {
+    acceptSaving.value = false
   }
 }
 
@@ -209,10 +230,12 @@ function openViolation(row) {
 }
 
 async function doViolation() {
+  if (violationSaving.value) return
   if (!violationDesc.value.trim()) {
     ElMessage.warning('请填写违规描述')
     return
   }
+  violationSaving.value = true
   try {
     await violationRenovation(violationTarget.value.id, { description: violationDesc.value })
     ElMessage.success('已标记违规并生成异常事件')
@@ -220,21 +243,27 @@ async function doViolation() {
     await load()
   } catch {
     // 拦截器已提示
+  } finally {
+    violationSaving.value = false
   }
 }
 
 async function remove(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(DANGER_CONFIRM.deleteRenovation(row.id), '删除确认', { type: 'warning' })
   } catch {
     return
   }
   try {
+    actingId.value = row.id
     await deleteRenovation(row.id)
     ElMessage.success('已删除')
     await load()
   } catch {
     // 拦截器已提示
+  } finally {
+    actingId.value = null
   }
 }
 
@@ -260,7 +289,17 @@ onMounted(async () => {
       <el-button type="primary" plain style="margin-left: auto" @click="openCreate">新增备案</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无装修备案">
+    <el-table v-loading="loading && list.length > 0" :data="list" stripe empty-text="暂无装修备案">
+        <template #empty>
+          <div v-if="loading" style="padding: 12px 16px"><el-skeleton :rows="5" animated /></div>
+          <EmptyState
+            v-else
+            title="暂无装修备案"
+            description="还没有装修备案，可新增备案。"
+            :filtered="hasFilters"
+            @clear="clearFilters"
+          />
+        </template>
       <el-table-column prop="id" label="记录ID" width="80" />
       <el-table-column label="房屋" width="130">
         <template #default="{ row }">{{ row.building_no }} {{ row.unit_no }} 单元 {{ row.room_no }}</template>
@@ -295,7 +334,7 @@ onMounted(async () => {
           <template v-if="row.status === 'REGISTERED'">
             <el-button type="primary" link @click="openReview(row)">审核</el-button>
             <el-button type="primary" link @click="openEdit(row)">编辑</el-button>
-            <el-button type="danger" link @click="remove(row)">删除</el-button>
+            <el-button type="danger" link :loading="actingId === row.id" @click="remove(row)">删除</el-button>
           </template>
           <template v-else-if="row.status === 'CONSTRUCTION'">
             <el-button type="primary" link @click="openPatrol(row)">巡查</el-button>
@@ -362,7 +401,7 @@ onMounted(async () => {
       <p class="hint">通过后房屋状态标记为「装修中」，验收后自动恢复。</p>
       <template #footer>
         <el-button @click="reviewDialog = false">取消</el-button>
-        <el-button type="primary" @click="doReview">提交</el-button>
+        <el-button type="primary" :loading="reviewSaving" @click="doReview">提交</el-button>
       </template>
     </el-dialog>
 
@@ -392,7 +431,7 @@ onMounted(async () => {
       <p class="hint">验收后房屋状态恢复；押金将生成退款流水（走账单/支付模块）。</p>
       <template #footer>
         <el-button @click="acceptDialog = false">取消</el-button>
-        <el-button type="primary" @click="doAccept">确认验收</el-button>
+        <el-button type="primary" :loading="acceptSaving" @click="doAccept">确认验收</el-button>
       </template>
     </el-dialog>
 
@@ -406,7 +445,7 @@ onMounted(async () => {
       <p class="hint">提交后状态置为「违规」，并自动生成一条异常事件（incident）。</p>
       <template #footer>
         <el-button @click="violationDialog = false">取消</el-button>
-        <el-button type="danger" @click="doViolation">确认违规</el-button>
+        <el-button type="danger" :loading="violationSaving" @click="doViolation">确认违规</el-button>
       </template>
     </el-dialog>
   </div>

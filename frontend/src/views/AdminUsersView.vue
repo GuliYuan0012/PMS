@@ -16,6 +16,7 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const query = reactive({ keyword: '', userType: '', status: '' })
+const actingId = ref(null)
 
 const typeText = { RESIDENT: '住户', STAFF: '物业员工', ADMIN: '系统管理员' }
 
@@ -73,13 +74,17 @@ function onPageChange({ page: nextPage, pageSize: nextSize }) {
 }
 
 async function toggle(row) {
+  if (actingId.value) return
+  actingId.value = row.id
   const next = row.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE'
   try {
     await request.patch(`/admin/users/${row.id}/status`, { status: next })
     ElMessage.success('已更新')
-    load()
+    await load()
   } catch {
     // 错误/只读拦截由全局拦截器提示
+  } finally {
+    actingId.value = null
   }
 }
 
@@ -95,6 +100,7 @@ function rowActions(row) {
       tooltip: '禁用账号',
       icon: 'ban',
       type: 'danger',
+      loading: Number(actingId.value) === Number(row.id),
       confirm: DANGER_CONFIRM.disableUser(row.realName)
     }]
   }
@@ -104,6 +110,7 @@ function rowActions(row) {
     tooltip: '启用账号',
     icon: 'check',
     type: 'success',
+    loading: Number(actingId.value) === Number(row.id),
     confirm: DANGER_CONFIRM.enableUser(row.realName)
   }]
 }
@@ -122,12 +129,14 @@ onMounted(load)
     :loading="loading"
     :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
     :hide-on-single-page="true"
-    empty-text="没有匹配的用户"
-    empty-hint="请调整搜索关键字或角色/状态筛选"
+    empty-text="暂无用户"
+    empty-hint="还没有用户账号数据，注册后会显示在这里。"
     :active-filter-count="activeFilterCount"
+    :filtered="activeFilterCount > 0"
     :actions-width="80"
     @search="search"
     @reset="reset"
+    @clear-filters="reset"
     @page-change="onPageChange"
   >
     <template #filters>

@@ -9,6 +9,7 @@ import {
 } from '@/api/notification'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const router = useRouter()
 
@@ -115,10 +116,11 @@ async function markAllRead() {
   if (markingAll.value) return
   markingAll.value = true
   try {
+    const markedCount = list.value.filter((row) => isUnread(row)).length
     const result = await readAllNotifications()
     list.value.forEach((row) => { row.is_read = true })
     setUnreadCount(result?.unreadCount ?? 0)
-    ElMessage.success('已全部标为已读')
+    ElMessage.success(markedCount ? `已全部标为已读（共 ${markedCount} 条）` : '已全部标为已读')
   } finally {
     markingAll.value = false
   }
@@ -155,10 +157,13 @@ onMounted(load)
     </div>
 
     <div v-loading="loading" class="message-wrap">
-      <el-empty
+      <EmptyState
         v-if="!loading && !list.length"
-        description="暂无消息"
+        title="暂无消息"
+        description="账单、工单和公告提醒会出现在这里，有新提醒时会第一时间显示。"
+        action-text="返回首页"
         :image-size="80"
+        @action="router.push('/home')"
       />
       <section v-for="group in groups" :key="group.key" class="message-group">
         <h3 class="message-group__title">{{ group.label }}</h3>

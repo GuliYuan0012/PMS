@@ -71,6 +71,12 @@ function onTabChange() {
   load()
 }
 
+function clearFilters() {
+  activeTab.value = 'pending'
+  page.value = 1
+  load()
+}
+
 function onPageChange({ page: nextPage, pageSize: nextSize }) {
   page.value = nextPage
   if (nextSize && nextSize !== pageSize.value) {
@@ -163,6 +169,8 @@ onMounted(load)
       :hide-on-single-page="true"
       :empty-text="emptyText"
       :empty-hint="activeTab === 'pending' ? '暂无待审核访客，已审核记录可在历史中查看' : '已审核的访客预约会出现在这里'"
+      :filtered="activeTab !== 'pending'"
+      @clear-filters="clearFilters"
       :actions-width="100"
       :actions-column="activeTab === 'pending'"
       @page-change="onPageChange"

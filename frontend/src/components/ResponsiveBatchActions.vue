@@ -4,7 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 
 /**
  * 响应式批量操作：≥768 直接展示操作按钮；<768 收起为「更多」下拉菜单。
- * actions: [{ key, label, type?, plain?, disabled? }]
+ * actions: [{ key, label, type?, plain?, disabled?, loading? }]
  */
 const props = defineProps({
   actions: { type: Array, default: () => [] },
@@ -15,6 +15,8 @@ const { isMobile } = useBreakpoint()
 
 function run(key) {
   if (!props.selectedCount) return
+  const action = props.actions.find((item) => item.key === key)
+  if (action?.loading) return
   emit('action', key)
 }
 </script>
@@ -29,7 +31,8 @@ function run(key) {
         :key="a.key"
         :type="a.type || 'default'"
         :plain="a.plain"
-        :disabled="!selectedCount || a.disabled"
+        :disabled="!selectedCount || a.disabled || a.loading"
+        :loading="a.loading"
         @click="run(a.key)"
       >
         {{ a.label }}
@@ -47,7 +50,7 @@ function run(key) {
             v-for="a in actions"
             :key="a.key"
             :command="a.key"
-            :disabled="!selectedCount || a.disabled"
+            :disabled="!selectedCount || a.disabled || a.loading"
           >
             {{ a.label }}
           </el-dropdown-item>

@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/api/request'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -8,9 +8,18 @@ import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import {
   listKeyRecords, overdueKeyRecords, registerKey, updateKey, deleteKey, borrowKey, returnKey
 } from '@/api/key'
+import EmptyState from '@/components/EmptyState.vue'
 
 const TYPES = { DOOR: '入户', UNIT: '单元门', MAILBOX: '信箱' }
 const keyStatusOptions = statusOptions('KEY_RECORD')
+const hasFilters = computed(() => Boolean(filter.status || filter.keyword.trim()))
+
+function clearFilters() {
+  filter.status = ''
+  filter.keyword = ''
+  page.value = 1
+  load()
+}
 
 const loading = ref(false)
 const list = ref([])
@@ -18,6 +27,7 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const filter = reactive({ status: '', keyword: '' })
+const actingId = ref(null)
 
 const houses = ref([])
 const overdue = ref([])
@@ -154,32 +164,40 @@ async function doBorrow() {
 }
 
 async function doReturn(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(`确认归还钥匙 #${row.id}（当前未还 ${row.quantity - row.available_quantity} 把）？`, '归还确认')
   } catch {
     return
   }
   try {
+    actingId.value = row.id
     await returnKey(row.id)
     ElMessage.success('已归还')
     await Promise.all([load(), loadOverdue()])
   } catch {
     // 拦截器已提示
+  } finally {
+    actingId.value = null
   }
 }
 
 async function remove(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(DANGER_CONFIRM.deleteKey(row.id), '删除确认', { type: 'warning' })
   } catch {
     return
   }
   try {
+    actingId.value = row.id
     await deleteKey(row.id)
     ElMessage.success('已删除')
     await Promise.all([load(), loadOverdue()])
   } catch {
     // 错误提示由请求拦截器统一显示（42201 等业务码走集中映射）
+  } finally {
+    actingId.value = null
   }
 }
 
@@ -218,7 +236,17 @@ onMounted(async () => {
       @click="openOverdue"
     />
 
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无钥匙记录">
+    <el-table v-loading="loading && list.length > 0" :data="list" stripe empty-text="暂无钥匙记录">
+        <template #empty>
+          <div v-if="loading" style="padding: 12px 16px"><el-skeleton :rows="5" animated /></div>
+          <EmptyState
+            v-else
+            title="暂无钥匙记录"
+            description="还没有钥匙登记记录，可先登记钥匙。"
+            :filtered="hasFilters"
+            @clear="clearFilters"
+          />
+        </template>
       <el-table-column prop="id" label="记录ID" width="80" />
       <el-table-column label="房屋" width="130">
         <template #default="{ row }">{{ row.building_no }} {{ row.unit_no }} 单元 {{ row.room_no }}</template>
@@ -247,9 +275,9 @@ onMounted(async () => {
       <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button v-if="row.available_quantity > 0" type="primary" link @click="openBorrow(row)">借出</el-button>
-          <el-button v-if="row.status === 'LENT'" type="success" link @click="doReturn(row)">归还</el-button>
+          <el-button v-if="row.status === 'LENT'" type="success" link :loading="actingId === row.id" @click="doReturn(row)">归还</el-button>
           <el-button v-if="row.status === 'IN_STOCK'" type="primary" link @click="openEdit(row)">编辑</el-button>
-          <el-button v-if="row.status === 'IN_STOCK'" type="danger" link @click="remove(row)">删除</el-button>
+          <el-button v-if="row.status === 'IN_STOCK'" type="danger" link :loading="actingId === row.id" @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>

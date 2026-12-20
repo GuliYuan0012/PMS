@@ -19,6 +19,11 @@ const props = defineProps({
   hideOnSinglePage: { type: Boolean, default: false },
   emptyText: { type: String, default: '暂无数据' },
   emptyHint: { type: String, default: '' },
+  filtered: { type: Boolean, default: false },
+  filterText: { type: String, default: '筛选无结果' },
+  filterHint: { type: String, default: '当前筛选条件下没有找到数据，请调整筛选条件后重试。' },
+  clearText: { type: String, default: '清除筛选' },
+  loadingRows: { type: Number, default: 5 },
   rowKey: { type: [String, Function], default: 'id' },
   selectable: { type: Boolean, default: false },
   selection: { type: Array, default: () => [] },
@@ -28,7 +33,7 @@ const props = defineProps({
   exportLabel: { type: String, default: '导出' },
   exporting: { type: Boolean, default: false }
 })
-const emit = defineEmits(['search', 'reset', 'page-change', 'update:selection', 'export'])
+const emit = defineEmits(['search', 'reset', 'page-change', 'update:selection', 'export', 'clear-filters'])
 
 const slots = useSlots()
 const RESERVED = new Set(['filters', 'header-actions', 'batch', 'row-actions', 'empty-action'])
@@ -87,9 +92,15 @@ const selectionModel = computed({
       :hide-on-single-page="hideOnSinglePage"
       :empty-text="emptyText"
       :empty-hint="emptyHint"
+      :filtered="filtered"
+      :filter-text="filterText"
+      :filter-hint="filterHint"
+      :clear-text="clearText"
+      :loading-rows="loadingRows"
       :actions-width="actionsWidth"
       :actions-column="Boolean($slots['row-actions'])"
       @page-change="$emit('page-change', $event)"
+      @clear-filters="$emit('clear-filters')"
     >
       <template #actions="slotProps">
         <slot name="row-actions" v-bind="slotProps" />

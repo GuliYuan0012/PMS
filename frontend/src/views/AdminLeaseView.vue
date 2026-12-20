@@ -18,6 +18,7 @@ const leaseStatusOptions = statusOptions('LEASE_CONTRACT')
 const CYCLE = { MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' }
 
 const loading = ref(false)
+const actingId = ref(null)
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -64,12 +65,12 @@ function rowActions(row) {
   if (row.status === 'ACTIVE') {
     return [
       { key: 'edit', label: '编辑', icon: 'edit', confirm: false },
-      { key: 'bill', label: '生成租金账单', icon: 'receipt', type: 'success', confirm: false },
-      { key: 'terminate', label: '终止合同', icon: 'ban', type: 'warning', confirm: false }
+      { key: 'bill', label: '生成租金账单', icon: 'receipt', type: 'success', loading: Number(actingId.value) === Number(row.id), confirm: false },
+      { key: 'terminate', label: '终止合同', icon: 'ban', type: 'warning', loading: Number(actingId.value) === Number(row.id), confirm: false }
     ]
   }
   return [
-    { key: 'delete', label: '删除合同', icon: 'trash', type: 'danger', confirm: false }
+    { key: 'delete', label: '删除合同', icon: 'trash', type: 'danger', loading: Number(actingId.value) === Number(row.id), confirm: false }
   ]
 }
 
@@ -243,46 +244,58 @@ async function save() {
 }
 
 async function terminate(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(DANGER_CONFIRM.terminateLease(row.id), '终止确认', { type: 'warning' })
   } catch {
     return
   }
+  actingId.value = row.id
   try {
     await terminateLeaseContract(row.id)
     ElMessage.success('合同已终止，房屋已释放')
     await Promise.all([load(), loadExpiring()])
   } catch {
     // 拦截器已提示
+  } finally {
+    actingId.value = null
   }
 }
 
 async function bill(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(`按合同周期生成租金账单（金额 ${yuan(row.rent_fen)}/期，已存在的账期会跳过）？`, '生成租金账单')
   } catch {
     return
   }
+  actingId.value = row.id
   try {
     const r = await generateLeaseBills(row.id)
     ElMessage.success(`生成完成：新建 ${r.created} 张，跳过 ${r.skipped} 张`)
   } catch {
     // 拦截器已提示
+  } finally {
+    actingId.value = null
   }
 }
 
 async function remove(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(DANGER_CONFIRM.deleteLease(row.id), '删除确认', { type: 'warning' })
   } catch {
     return
   }
+  actingId.value = row.id
   try {
     await deleteLeaseContract(row.id)
     ElMessage.success('已删除')
     await Promise.all([load(), loadExpiring()])
   } catch {
     // 拦截器已提示
+  } finally {
+    actingId.value = null
   }
 }
 
@@ -315,11 +328,13 @@ onMounted(async () => {
       :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
       :hide-on-single-page="true"
       empty-text="暂无租赁合同"
-      empty-hint="点击右上角「新增合同」创建第一份合同，或调整状态/关键字筛选"
+      empty-hint="点击右上角「新增合同」创建第一份合同。"
       :active-filter-count="activeFilterCount"
+    :filtered="activeFilterCount > 0"
       :actions-width="130"
       @search="search"
       @reset="reset"
+    @clear-filters="reset"
       @page-change="onPageChange"
     >
       <template #header-actions>

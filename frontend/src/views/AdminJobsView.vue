@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { listJobs, getJobRuns, triggerJob } from '@/api/jobs'
 import StatusBadge from '@/components/StatusBadge.vue'
 import PageGuide from '@/components/PageGuide.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const TRIGGER = { CRON: '自动', MANUAL: '手动' }
 
@@ -82,7 +83,15 @@ onMounted(load)
       <span class="hint">任务执行可能触发状态流转（访客过期、合同到期、巡检任务等），统一走状态流转引擎</span>
     </div>
 
-    <el-table v-loading="loading" :data="jobs" stripe empty-text="暂无定时任务">
+    <el-table v-loading="loading && jobs.length > 0" :data="jobs" stripe empty-text="暂无定时任务">
+        <template #empty>
+          <div v-if="loading" style="padding: 12px 16px"><el-skeleton :rows="5" animated /></div>
+          <EmptyState
+            v-else
+            title="暂无定时任务"
+            description="系统启动后会自动注册定时任务；当前没有任务，可刷新页面后重试。"
+          />
+        </template>
       <el-table-column prop="job_name" label="任务名" min-width="190" />
       <el-table-column prop="description" label="说明" min-width="240" show-overflow-tooltip />
       <el-table-column label="cron" min-width="140">

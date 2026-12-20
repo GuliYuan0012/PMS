@@ -216,6 +216,13 @@ async function onTabChange() {
   await loadRows()
 }
 
+function clearFilters() {
+  activeTab.value = 'all'
+  page.value = 1
+  selection.value = []
+  loadRows()
+}
+
 function onSortChange() {
   page.value = 1
   selection.value = []
@@ -236,6 +243,7 @@ const dispatchTargets = ref([])
 const dispatchWorkerId = ref(null)
 const dispatchBatchMode = ref(false)
 const dispatching = ref(false)
+const dispatchProgress = ref({ done: 0, total: 0 })
 
 const dispatchTitle = computed(() =>
   dispatchBatchMode.value ? `批量派单（${dispatchTargets.value.length} 条）` : '派单给维修工')
@@ -276,6 +284,7 @@ async function confirmDispatch() {
   const targets = [...dispatchTargets.value]
   let ok = 0
   let fail = 0
+  dispatchProgress.value = { done: 0, total: targets.length }
   try {
     for (const row of targets) {
       try {
@@ -283,6 +292,8 @@ async function confirmDispatch() {
         ok += 1
       } catch {
         fail += 1
+      } finally {
+        dispatchProgress.value = { ...dispatchProgress.value, done: dispatchProgress.value.done + 1 }
       }
     }
     if (!ok) return
@@ -302,6 +313,7 @@ const rejectTargets = ref([])
 const rejectReason = ref('')
 const rejectBatchMode = ref(false)
 const rejecting = ref(false)
+const rejectProgress = ref({ done: 0, total: 0 })
 
 const rejectTitle = computed(() =>
   rejectBatchMode.value ? `批量驳回（${rejectTargets.value.length} 条）` : '驳回工单')
@@ -343,6 +355,7 @@ async function confirmReject() {
   const reason = rejectReason.value.trim()
   let ok = 0
   let fail = 0
+  rejectProgress.value = { done: 0, total: targets.length }
   try {
     for (const row of targets) {
       try {
@@ -350,6 +363,8 @@ async function confirmReject() {
         ok += 1
       } catch {
         fail += 1
+      } finally {
+        rejectProgress.value = { ...rejectProgress.value, done: rejectProgress.value.done + 1 }
       }
     }
     if (!ok) return
@@ -439,6 +454,8 @@ onMounted(async () => {
       :hide-on-single-page="true"
       :empty-text="emptyText"
       :empty-hint="emptyHint"
+      :filtered="activeTab !== 'all'"
+      @clear-filters="clearFilters"
       :actions-width="160"
       @page-change="onPageChange"
     >
@@ -460,6 +477,10 @@ onMounted(async () => {
     <!-- 行内派单小窗 -->
     <ResponsiveSheet v-model="dispatchDialog" :title="dispatchTitle" width="420px" drawer-size="64%">
       <div v-if="dispatchTargetLabel" class="dialog-target">{{ dispatchTargetLabel }}</div>
+      <div v-if="dispatching" class="batch-progress">
+        <div class="batch-progress__label">批量派单进度 {{ dispatchProgress.done }} / {{ dispatchProgress.total }}</div>
+        <el-progress :percentage="dispatchProgress.total ? Math.round((dispatchProgress.done / dispatchProgress.total) * 100) : 0" :show-text="false" :stroke-width="6" />
+      </div>
       <el-form label-position="top">
         <el-form-item label="维修工" required>
           <el-select
@@ -492,6 +513,10 @@ onMounted(async () => {
     <!-- 驳回弹窗：理由必填 -->
     <ResponsiveSheet v-model="rejectDialog" :title="rejectTitle" width="440px" drawer-size="66%">
       <div v-if="rejectTargetLabel" class="dialog-target">{{ rejectTargetLabel }}</div>
+      <div v-if="rejecting" class="batch-progress">
+        <div class="batch-progress__label">批量驳回进度 {{ rejectProgress.done }} / {{ rejectProgress.total }}</div>
+        <el-progress :percentage="rejectProgress.total ? Math.round((rejectProgress.done / rejectProgress.total) * 100) : 0" :show-text="false" :stroke-width="6" />
+      </div>
       <el-form label-position="top">
         <el-form-item label="驳回理由" required>
           <el-input
@@ -545,6 +570,8 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.batch-progress { margin: 0 0 var(--pms-spacing-12); padding: var(--pms-spacing-8) var(--pms-spacing-12); background: var(--pms-color-surface-muted); border-radius: var(--pms-radius-md); }
+.batch-progress__label { margin-bottom: var(--pms-spacing-4); color: var(--pms-color-text-secondary); font-size: var(--pms-font-size-12); }
 .page {
   display: flex;
   flex-direction: column;

@@ -78,7 +78,7 @@ async function exportLogs() {
       startDate: filter.startDate || undefined,
       endDate: filter.endDate || undefined
     })
-    ElMessage.success('登录日志已导出')
+    ElMessage.success(total.value ? `登录日志已导出，共 ${total.value} 条` : '登录日志已导出')
   } catch (e) {
     ElMessage.error(friendlyError(e, { audience: 'admin' }))
   } finally {
@@ -101,13 +101,15 @@ onMounted(load)
     :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
     :hide-on-single-page="true"
     empty-text="暂无登录日志"
-    empty-hint="调整结果/手机号/日期筛选后重试"
+    empty-hint="系统记录登录成功、失败与锁定后会显示在这里。"
     :active-filter-count="activeFilterCount"
+    :filtered="activeFilterCount > 0"
     show-export
     export-label="导出 Excel"
     :exporting="exporting"
     @search="search"
     @reset="reset"
+    @clear-filters="reset"
     @page-change="onPageChange"
     @export="exportLogs"
   >

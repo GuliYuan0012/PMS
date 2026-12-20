@@ -142,11 +142,15 @@ onMounted(async () => {
       :loading="loading"
       row-key="id"
       empty-text="暂无访客预约"
+      empty-hint="还没有访客预约，有亲友来访时可以提前登记，物业审核通过后凭预约码到访。"
       :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
       :hide-on-single-page="true"
       :actions-width="110"
       @page-change="onPageChange"
     >
+      <template #empty-action>
+        <el-button type="primary" @click="openCreate">发起预约</el-button>
+      </template>
       <template #house="{ row }">{{ row.building_no }} {{ row.room_no }}</template>
       <template #pass="{ row }"><b>{{ row.pass_code }}</b></template>
       <template #status="{ row }">

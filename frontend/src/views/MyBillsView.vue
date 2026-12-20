@@ -8,6 +8,7 @@ import { formatMoney } from '@/utils/format'
 import { PAYMENT_CHANNEL, label } from '@/utils/labels'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const route = useRoute()
 const loading = ref(false)
@@ -27,7 +28,22 @@ const totalDueFen = computed(() =>
     0
   )
 )
-const emptyText = computed(() => (activeTab.value === 'history' ? '暂无历史账单' : '当前没有待缴账单'))
+const emptyText = computed(() => '暂无账单')
+const emptyGuide = computed(() => (
+  activeTab.value === 'history'
+    ? '还没有历史账单，缴费完成后会在这里保留记录。'
+    : '当前没有待缴账单，物业出账后会在这里提醒你。'
+))
+const filteredEmpty = computed(() => list.value.length > 0 && visibleList.value.length === 0)
+const emptyActionText = computed(() => (activeTab.value === 'history' ? '查看待缴账单' : '查看历史账单'))
+
+function clearFilters() {
+  activeTab.value = activeTab.value === 'history' ? 'current' : 'history'
+}
+
+function useEmptyAction() {
+  clearFilters()
+}
 
 function payable(row) {
   return isBillUnpaid(row.status)
@@ -152,10 +168,15 @@ onMounted(async () => {
     </el-tabs>
 
     <div v-loading="loading" class="bill-list">
-      <el-empty
+      <EmptyState
         v-if="!loading && !visibleList.length"
-        :description="emptyText"
+        :title="emptyText"
+        :description="emptyGuide"
+        :filtered="filteredEmpty"
+        :action-text="emptyActionText"
         :image-size="76"
+        @action="useEmptyAction"
+        @clear="clearFilters"
       />
       <article
         v-for="row in visibleList"

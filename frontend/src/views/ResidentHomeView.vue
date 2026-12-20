@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { myNotices, noticeDetail } from '@/api/notice'
 import { formatDateTime } from '@/utils/format'
 import AppIcon from '@/components/AppIcon.vue'
+import EmptyState from '@/components/EmptyState.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import ResidentTodoCards from '@/components/ResidentTodoCards.vue'
 
@@ -92,7 +93,14 @@ onMounted(load)
         <AppIcon name="chevron-right" :size="16" class="chevron" />
       </button>
       <p v-else-if="loadingNotices" class="empty">正在查看公告…</p>
-      <p v-else class="empty">暂无公告</p>
+      <EmptyState
+        v-else
+        title="暂无公告"
+        description="物业发布的停水停电、缴费和检修通知会显示在这里。"
+        action-text="查看全部公告"
+        :image-size="60"
+        @action="go('/notices')"
+      />
     </section>
 
     <ResponsiveSheet

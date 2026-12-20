@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, useSlots, watch } from 'vue'
 import { useBreakpoint } from '@/composables/useBreakpoint'
+import EmptyState from '@/components/EmptyState.vue'
 
 /**
  * 响应式表格：≥768 表格；<768 自动卡片（字段标签+值，操作按钮在卡片底部）。
@@ -17,11 +18,16 @@ const props = defineProps({
   hideOnSinglePage: { type: Boolean, default: false },
   emptyText: { type: String, default: '暂无数据' },
   emptyHint: { type: String, default: '' },
+  filtered: { type: Boolean, default: false },
+  filterText: { type: String, default: '筛选无结果' },
+  filterHint: { type: String, default: '当前筛选条件下没有找到数据，请调整筛选条件后重试。' },
+  clearText: { type: String, default: '清除筛选' },
+  loadingRows: { type: Number, default: 5 },
   actionsWidth: { type: [String, Number], default: 160 },
   actionsAlign: { type: String, default: 'right' },
   actionsColumn: { type: Boolean, default: true }
 })
-const emit = defineEmits(['update:selection', 'selection-change', 'page-change'])
+const emit = defineEmits(['update:selection', 'selection-change', 'page-change', 'clear-filters'])
 
 const slots = useSlots()
 const { isMobile } = useBreakpoint()
@@ -112,7 +118,7 @@ function onSizeChange(size) {
     <template v-if="!isMobile">
       <el-table
         ref="tableRef"
-        v-loading="loading"
+        v-loading="loading && data.length > 0"
         :data="data"
         :row-key="rowKey"
         stripe
@@ -148,23 +154,47 @@ function onSizeChange(size) {
           </template>
         </el-table-column>
         <template #empty>
-          <div class="rt-empty">
-            <el-empty :description="emptyText" :image-size="70">
-              <p v-if="emptyHint" class="rt-empty-hint">{{ emptyHint }}</p>
+          <div v-if="loading" class="rt-skeleton" aria-label="加载中">
+            <el-skeleton :rows="loadingRows" animated />
+          </div>
+          <div v-else class="rt-empty">
+            <EmptyState
+              :title="emptyText"
+              :description="emptyHint"
+              :filtered="filtered"
+              :filter-text="filterText"
+              :filter-hint="filterHint"
+              :clear-text="clearText"
+              :image-size="70"
+              @clear="$emit('clear-filters')"
+            >
               <slot name="empty-action" />
-            </el-empty>
+            </EmptyState>
           </div>
         </template>
       </el-table>
     </template>
 
     <template v-else>
-      <div v-loading="loading" class="rt-cards">
+      <div v-if="loading && !data.length" class="rt-cards" aria-label="加载中">
+        <div v-for="i in loadingRows" :key="i" class="rt-card rt-skeleton-card">
+          <el-skeleton :rows="2" animated />
+        </div>
+      </div>
+      <div v-else v-loading="loading && data.length > 0" class="rt-cards">
         <div v-if="!loading && !data.length" class="rt-empty">
-          <el-empty :description="emptyText" :image-size="80">
-            <p v-if="emptyHint" class="rt-empty-hint">{{ emptyHint }}</p>
+          <EmptyState
+            :title="emptyText"
+            :description="emptyHint"
+            :filtered="filtered"
+            :filter-text="filterText"
+            :filter-hint="filterHint"
+            :clear-text="clearText"
+            :image-size="80"
+            @clear="$emit('clear-filters')"
+          >
             <slot name="empty-action" />
-          </el-empty>
+          </EmptyState>
         </div>
         <div v-for="row in data" :key="rowKeyOf(row)" class="rt-card">
           <div v-if="selectable" class="rt-card-head">
@@ -294,6 +324,12 @@ function onSizeChange(size) {
 }
 .rt-empty {
   padding: var(--pms-spacing-16) 0;
+}
+.rt-skeleton {
+  padding: var(--pms-spacing-12) var(--pms-spacing-16);
+}
+.rt-skeleton-card {
+  min-height: 86px;
 }
 .rt-empty-hint {
   margin: var(--pms-spacing-4) 0 var(--pms-spacing-8);

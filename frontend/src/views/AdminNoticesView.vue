@@ -9,8 +9,17 @@ import {
   adminNotices, createNotice, updateNotice, publishNotice,
   revokeNotice, deleteNotice, noticeReads
 } from '@/api/notice'
+import EmptyState from '@/components/EmptyState.vue'
 
 const noticeStatusOptions = statusOptions('NOTICE')
+const hasFilters = computed(() => Boolean(filter.status || filter.keyword.trim()))
+
+function clearFilters() {
+  filter.status = ''
+  filter.keyword = ''
+  page.value = 1
+  load()
+}
 
 const loading = ref(false)
 const list = ref([])
@@ -18,6 +27,8 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const filter = reactive({ status: '', keyword: '' })
+const actingId = ref(null)
+const readsTargetId = ref(null)
 
 const buildings = ref([])
 
@@ -112,54 +123,72 @@ async function save() {
 }
 
 async function publish(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(`确认发布公告「${row.title}」？发布后住户即可看到`, '发布确认')
   } catch {
     return
   }
   try {
+    actingId.value = row.id
     await publishNotice(row.id)
     ElMessage.success('已发布')
     await load()
   } catch {
     // 拦截器已提示（如状态不允许）
+  } finally {
+    actingId.value = null
   }
 }
 
 async function revoke(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(DANGER_CONFIRM.revokeNotice(row.title), '撤回确认', { type: 'warning' })
   } catch {
     return
   }
   try {
+    actingId.value = row.id
     await revokeNotice(row.id)
     ElMessage.success('已撤回')
     await load()
   } catch {
     // 拦截器已提示
+  } finally {
+    actingId.value = null
   }
 }
 
 async function remove(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(DANGER_CONFIRM.deleteNoticeDraft(row.title), '删除确认', { type: 'warning' })
   } catch {
     return
   }
   try {
+    actingId.value = row.id
     await deleteNotice(row.id)
     ElMessage.success('已删除')
     await load()
   } catch {
     // 拦截器已提示
+  } finally {
+    actingId.value = null
   }
 }
 
 async function showReads(row) {
-  readsTitle.value = row.title
-  reads.value = await noticeReads(row.id)
-  readsDialog.value = true
+  if (readsTargetId.value) return
+  readsTargetId.value = row.id
+  try {
+    readsTitle.value = row.title
+    reads.value = await noticeReads(row.id)
+    readsDialog.value = true
+  } finally {
+    readsTargetId.value = null
+  }
 }
 
 onMounted(async () => {
@@ -185,7 +214,17 @@ onMounted(async () => {
       <el-button type="primary" plain style="margin-left: auto" @click="openCreate">新增公告</el-button>
     </div>
 
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无公告">
+    <el-table v-loading="loading && list.length > 0" :data="list" stripe empty-text="暂无公告">
+        <template #empty>
+          <div v-if="loading" style="padding: 12px 16px"><el-skeleton :rows="5" animated /></div>
+          <EmptyState
+            v-else
+            title="暂无公告"
+            description="还没有公告，点击「新增公告」创建并发布。"
+            :filtered="hasFilters"
+            @clear="clearFilters"
+          />
+        </template>
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
       <el-table-column label="范围" width="130">
@@ -202,10 +241,10 @@ onMounted(async () => {
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
           <el-button v-if="row.status !== 'PUBLISHED'" type="primary" link @click="openEdit(row)">编辑</el-button>
-          <el-button v-if="row.status !== 'PUBLISHED'" type="success" link @click="publish(row)">发布</el-button>
-          <el-button v-if="row.status === 'PUBLISHED'" type="warning" link @click="revoke(row)">撤回</el-button>
-          <el-button v-if="row.status === 'DRAFT'" type="danger" link @click="remove(row)">删除</el-button>
-          <el-button type="primary" link @click="showReads(row)">阅读明细</el-button>
+          <el-button v-if="row.status !== 'PUBLISHED'" type="success" link :loading="actingId === row.id" @click="publish(row)">发布</el-button>
+          <el-button v-if="row.status === 'PUBLISHED'" type="warning" link :loading="actingId === row.id" @click="revoke(row)">撤回</el-button>
+          <el-button v-if="row.status === 'DRAFT'" type="danger" link :loading="actingId === row.id" @click="remove(row)">删除</el-button>
+          <el-button type="primary" link :loading="readsTargetId === row.id" @click="showReads(row)">阅读明细</el-button>
         </template>
       </el-table-column>
     </el-table>

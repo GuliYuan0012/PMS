@@ -9,6 +9,7 @@ import { statusOptions } from '@/config/statusMap'
 import { DANGER_CONFIRM } from '@/config/confirmMessages'
 
 const loading = ref(false)
+const actingId = ref(null)
 const list = ref([])
 const total = ref(0)
 const page = ref(1)
@@ -127,19 +128,23 @@ async function save() {
 }
 
 async function remove(row) {
+  if (actingId.value) return
+  actingId.value = row.id
   try {
     await request.delete(`/admin/projects/${row.id}`)
     ElMessage.success('已删除')
-    load()
+    await load()
   } catch {
     // 错误提示由请求拦截器统一显示（如「仍有楼栋，禁止删除」）
+  } finally {
+    actingId.value = null
   }
 }
 
 function rowActions(row) {
   return [
     { key: 'edit', label: '编辑', icon: 'edit' },
-    { key: 'delete', label: '删除', icon: 'trash', type: 'danger', confirm: DANGER_CONFIRM.deleteProject(row.name) }
+    { key: 'delete', label: '删除', icon: 'trash', type: 'danger', loading: Number(actingId.value) === Number(row.id), confirm: DANGER_CONFIRM.deleteProject(row.name) }
   ]
 }
 
@@ -163,8 +168,10 @@ onMounted(load)
     empty-text="暂无小区"
     empty-hint="点击右上角「新增小区」创建第一个小区，或调整筛选条件"
     :active-filter-count="activeFilterCount"
+    :filtered="activeFilterCount > 0"
     @search="search"
     @reset="reset"
+    @clear-filters="reset"
     @page-change="onPageChange"
   >
     <template #header-actions>

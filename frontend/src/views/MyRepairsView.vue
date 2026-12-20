@@ -10,6 +10,7 @@ import { useSubmitGuard } from '@/composables/useSubmitGuard'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -31,10 +32,16 @@ const filteredList = computed(() => {
   return list.value.filter((row) => orderStatusGroup(row) === statusTab.value)
 })
 
+const filteredEmpty = computed(() => statusTab.value !== 'all' && list.value.length > 0)
+
+function clearFilters() {
+  statusTab.value = 'all'
+}
+
 const emptyText = computed(() => {
-  if (statusTab.value === 'processing') return '当前没有处理中的报修'
-  if (statusTab.value === 'completed') return '还没有已完成的报修'
-  return '还没有报修记录'
+  if (statusTab.value === 'processing') return '暂无处理中的报修'
+  if (statusTab.value === 'completed') return '暂无已完成的报修'
+  return '暂无报修'
 })
 
 // 进度弹层
@@ -213,9 +220,15 @@ onMounted(async () => {
 
     <div v-loading="loading" class="repair-list-wrap">
       <div v-if="!loading && !filteredList.length" class="repair-empty">
-        <el-empty :description="emptyText" :image-size="76">
-          <el-button v-if="statusTab === 'all'" type="primary" @click="goCreate">我要报修</el-button>
-        </el-empty>
+        <EmptyState
+          :title="emptyText"
+          description="遇到设施损坏或生活问题，可以提交报修，我们会尽快安排处理。"
+          :filtered="filteredEmpty"
+          action-text="去报修"
+          :image-size="76"
+          @action="goCreate"
+          @clear="clearFilters"
+        />
       </div>
       <div v-else class="repair-grid">
         <article v-for="row in filteredList" :key="row.id" class="repair-card">

@@ -4,7 +4,7 @@ import AppIcon from '@/components/AppIcon.vue'
 
 /**
  * 行操作：图标 + tooltip；危险操作/带 confirm 的操作自动二次确认。
- * actions: [{ key, label, icon, type?, tooltip?, confirm?: string|boolean, disabled?, hidden? }]
+ * actions: [{ key, label, icon, type?, tooltip?, confirm?: string|boolean, disabled?, hidden?, loading? }]
  */
 defineProps({
   actions: { type: Array, default: () => [] },
@@ -13,7 +13,7 @@ defineProps({
 const emit = defineEmits(['action'])
 
 async function onClick(action, row) {
-  if (action.disabled || action.hidden) return
+  if (action.disabled || action.hidden || action.loading) return
   if (action.confirm) {
     const message = typeof action.confirm === 'string'
       ? action.confirm
@@ -39,7 +39,8 @@ async function onClick(action, row) {
         <el-button
           link
           :type="a.type || 'primary'"
-          :disabled="a.disabled"
+          :disabled="a.disabled || a.loading"
+          :loading="a.loading"
           :aria-label="a.label"
           class="list-action-btn"
           @click="onClick(a, row)"

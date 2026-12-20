@@ -5,10 +5,12 @@ import { listConfigs, createConfig, updateConfig } from '@/api/config'
 import { systemConfigGroupRank, systemConfigMeta } from '@/config/systemConfigMeta'
 import PageGuide from '@/components/PageGuide.vue'
 import ChangeConfirmDialog from '@/components/ChangeConfirmDialog.vue'
+import EmptyState from '@/components/EmptyState.vue'
 
 const loading = ref(false)
 const list = ref([])
 const keyword = ref('')
+const hasConfigFilter = computed(() => keyword.value.trim().length > 0)
 
 const dialog = ref(false)
 const editingKey = ref(null)
@@ -184,8 +186,9 @@ onMounted(load)
       <el-button type="primary" style="margin-left: auto" @click="openCreate">新增配置</el-button>
     </div>
 
-    <div v-loading="loading" class="groups">
-      <el-collapse v-if="grouped.length" v-model="openGroups" class="config-collapse">
+    <div v-loading="loading && list.length > 0" class="groups">
+      <el-skeleton v-if="loading && !list.length" :rows="6" animated class="config-skeleton" />
+      <el-collapse v-else-if="grouped.length" v-model="openGroups" class="config-collapse">
         <el-collapse-item v-for="g in grouped" :key="g.name" :name="g.name">
           <template #title>
             <div class="group-head">
@@ -222,7 +225,13 @@ onMounted(load)
           </el-table>
         </el-collapse-item>
       </el-collapse>
-      <el-empty v-if="!grouped.length" description="暂无配置" />
+      <EmptyState
+        v-else
+        title="暂无配置"
+        description="暂无配置项，可点击「新增配置」创建。"
+        :filtered="hasConfigFilter"
+        @clear="keyword = ''"
+      />
     </div>
 
     <el-dialog v-model="dialog" :title="editingKey ? '编辑配置' : '新增配置'" width="540px">
@@ -267,6 +276,7 @@ onMounted(load)
 .page { display: flex; flex-direction: column; gap: 16px; }
 .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .groups { display: flex; flex-direction: column; gap: 16px; }
+.config-skeleton { padding: var(--pms-spacing-16); border: 1px solid var(--pms-color-border); border-radius: var(--pms-radius-lg); background: var(--pms-color-surface); }
 .config-collapse { border: 1px solid var(--pms-color-border); border-radius: var(--pms-radius-lg); background: var(--pms-color-surface); overflow: hidden; }
 .config-collapse :deep(.el-collapse-item__header) { height: 48px; line-height: 48px; padding: 0 var(--pms-spacing-16); font-size: var(--pms-font-size-14); font-weight: var(--pms-font-weight-semibold); }
 .config-collapse :deep(.el-collapse-item__wrap) { border-bottom-color: var(--pms-color-border); }

@@ -9,6 +9,7 @@ import {
   listDevices, warrantyExpiring, createDevice, updateDevice,
   changeDeviceStatus, deleteDevice
 } from '@/api/device'
+import EmptyState from '@/components/EmptyState.vue'
 
 const DEVICE_TYPE = {
   ELEVATOR: '电梯', FIRE: '消防', PUMP: '水泵', ACCESS: '门禁', SURVEILLANCE: '监控'
@@ -33,12 +34,18 @@ const form = reactive({
   brandModel: '', installDate: '', warrantyUntil: '', ownerName: '', status: 'NORMAL'
 })
 
+const statusSaving = ref(false)
+const actingId = ref(null)
 const statusDialog = ref(false)
 const statusTarget = ref(null)
 const newStatus = ref('NORMAL')
 
 const remindList = ref([])
 const remindDialog = ref(false)
+
+const hasFilters = computed(() => Boolean(
+  filter.projectId || filter.deviceType || filter.status || filter.keyword.trim() || filter.warrantyExpiring
+))
 
 const buildingOptions = computed(() => buildings.value[form.projectId] || [])
 
@@ -176,6 +183,7 @@ function openStatus(row) {
 }
 
 async function saveStatus() {
+  if (statusSaving.value) return
   if (statusTarget.value.status === newStatus.value) {
     ElMessage.warning('设备状态没有变化')
     return
@@ -190,6 +198,7 @@ async function saveStatus() {
       return
     }
   }
+  statusSaving.value = true
   try {
     await changeDeviceStatus(statusTarget.value.id, newStatus.value)
     ElMessage.success('状态已变更')
@@ -198,22 +207,28 @@ async function saveStatus() {
     await loadReminders()
   } catch {
     // 拦截器已提示（报废后不可恢复等）
+  } finally {
+    statusSaving.value = false
   }
 }
 
 async function remove(row) {
+  if (actingId.value) return
   try {
     await ElMessageBox.confirm(DANGER_CONFIRM.deleteDevice(row.name), '删除确认', { type: 'warning' })
   } catch {
     return
   }
   try {
+    actingId.value = row.id
     await deleteDevice(row.id)
     ElMessage.success('已删除')
     await load()
     await loadReminders()
   } catch {
     // 错误提示由请求拦截器统一显示（42201 等业务码走集中映射）
+  } finally {
+    actingId.value = null
   }
 }
 
@@ -263,7 +278,17 @@ onMounted(async () => {
       @click="openReminders"
     />
 
-    <el-table v-loading="loading" :data="list" stripe empty-text="暂无设备">
+    <el-table v-loading="loading && list.length > 0" :data="list" stripe empty-text="暂无设备">
+        <template #empty>
+          <div v-if="loading" style="padding: 12px 16px"><el-skeleton :rows="5" animated /></div>
+          <EmptyState
+            v-else
+            title="暂无设备"
+            description="还没有设备档案，可点击「新增设备」登记第一台设备。"
+            :filtered="hasFilters"
+            @clear="reset"
+          />
+        </template>
       <el-table-column prop="id" label="设备ID" width="80" />
       <el-table-column prop="name" label="名称" min-width="130" show-overflow-tooltip />
       <el-table-column label="类型" width="80">
@@ -296,7 +321,7 @@ onMounted(async () => {
         <template #default="{ row }">
           <el-button type="primary" link @click="openEdit(row)">编辑</el-button>
           <el-button type="warning" link :disabled="row.status === 'SCRAPPED'" @click="openStatus(row)">状态</el-button>
-          <el-button type="danger" link @click="remove(row)">删除</el-button>
+          <el-button type="danger" link :loading="actingId === row.id" @click="remove(row)">删除</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -368,7 +393,7 @@ onMounted(async () => {
       <p class="hint" style="margin-top: 10px">状态变更会写入审计日志；报废后不可恢复。</p>
       <template #footer>
         <el-button @click="statusDialog = false">取消</el-button>
-        <el-button type="primary" @click="saveStatus">确认变更</el-button>
+        <el-button type="primary" :loading="statusSaving" @click="saveStatus">确认变更</el-button>
       </template>
     </el-dialog>
 
