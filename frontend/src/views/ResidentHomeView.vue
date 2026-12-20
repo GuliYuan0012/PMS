@@ -30,7 +30,7 @@ function go(path) {
 }
 
 function goRepair() {
-  router.push({ path: '/my/repairs', query: { new: '1' } })
+  router.push('/my/repairs/new')
 }
 
 function goPay() {

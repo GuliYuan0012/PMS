@@ -1,22 +1,19 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { listRepairOrders, reviewableOrders, reviewedOrders, createRepairOrder, cancelRepairOrder, createReview } from '@/api/repair'
+import { listRepairOrders, reviewableOrders, reviewedOrders, cancelRepairOrder, createReview } from '@/api/repair'
 import { orderDisplayStatus } from '@/config/statusMap'
-import { uploadAttachment } from '@/api/attachment'
 import { ORDER_CATEGORY, label } from '@/utils/labels'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
-import ImageUploader from '@/components/ImageUploader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 
 const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
 const list = ref([])
-const dialog = ref(false)
-const form = reactive({ houseId: 1, category: 'WATER', urgency: 'NORMAL', description: '', images: [] })
 
 const reviewDialog = ref(false)
 const reviewTarget = ref(null)
@@ -62,54 +59,8 @@ async function load() {
   }
 }
 
-function resetRepairForm() {
-  Object.assign(form, {
-    houseId: 1,
-    category: 'WATER',
-    urgency: 'NORMAL',
-    description: '',
-    images: []
-  })
-}
-
-function openCreate() {
-  resetRepairForm()
-  dialog.value = true
-}
-
-const { submitting, run: runSubmit } = useSubmitGuard(async () => {
-  if (!form.description.trim()) {
-    ElMessage.warning('请说明需要维修的问题')
-    return
-  }
-  const created = await createRepairOrder({
-    houseId: Number(form.houseId),
-    category: form.category,
-    urgency: form.urgency,
-    description: form.description
-  })
-  // 图片走既有统一附件接口（REPAIR_ORDER）逐张上传，失败不影响工单本身
-  let failed = 0
-  if (form.images.length && created?.id) {
-    for (const file of form.images) {
-      try {
-        await uploadAttachment(file, 'REPAIR_ORDER', created.id)
-      } catch {
-        failed += 1
-      }
-    }
-  } else if (form.images.length) {
-    failed = form.images.length
-  }
-  if (failed) ElMessage.warning(`报修已提交，${failed} 张图片上传失败`)
-  else ElMessage.success('报修已提交')
-  dialog.value = false
-  resetRepairForm()
-  load()
-})
-
-function submit() {
-  return runSubmit()
+function goCreate() {
+  router.push('/my/repairs/new')
 }
 
 function openReview(row) {
@@ -151,7 +102,7 @@ async function cancel(row) {
 
 onMounted(async () => {
   await load()
-  if (route.query.new === '1') openCreate()
+  if (route.query.new === '1') router.replace('/my/repairs/new')
 })
 </script>
 
@@ -162,7 +113,7 @@ onMounted(async () => {
       <p class="page-subtitle">提交报修并跟踪处理进度</p>
     </div>
     <div class="toolbar">
-      <el-button type="primary" @click="openCreate">新建报修</el-button>
+      <el-button type="primary" @click="goCreate">新建报修</el-button>
       <el-button @click="load">刷新</el-button>
     </div>
 
@@ -188,40 +139,6 @@ onMounted(async () => {
         <span v-if="row.status !== 'PENDING' && !(row.status === 'COMPLETED' && !row.reviewed)" class="muted">—</span>
       </template>
     </ResponsiveTable>
-
-    <!-- 新建报修：手机底部抽屉 / PC 居中弹窗；图片支持拍照 + 多选预览 -->
-    <ResponsiveSheet v-model="dialog" title="新建报修" width="520px" drawer-size="88%">
-      <el-form label-position="top" class="full-form">
-        <el-form-item label="房屋ID">
-          <el-input v-model="form.houseId" placeholder="如 1" inputmode="numeric" />
-        </el-form-item>
-        <el-form-item label="类别">
-          <el-select v-model="form.category" style="width: 100%">
-            <el-option label="水暖" value="WATER" />
-            <el-option label="电气" value="ELECTRIC" />
-            <el-option label="门窗" value="DOOR" />
-            <el-option label="其他" value="OTHER" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="紧急程度">
-          <el-select v-model="form.urgency" style="width: 100%">
-            <el-option label="普通" value="NORMAL" />
-            <el-option label="紧急" value="URGENT" />
-            <el-option label="特急" value="EMERGENCY" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="问题描述">
-          <el-input v-model="form.description" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="请描述具体问题" />
-        </el-form-item>
-        <el-form-item label="现场图片（选填）">
-          <ImageUploader v-model="form.images" :max="6" :max-size-mb="2" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialog = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submit">提交报修</el-button>
-      </template>
-    </ResponsiveSheet>
 
     <!-- 评价：手机底部抽屉 / PC 居中弹窗 -->
     <ResponsiveSheet v-model="reviewDialog" title="评价工单" width="480px" drawer-size="78%">

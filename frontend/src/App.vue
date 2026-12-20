@@ -25,7 +25,7 @@ watch(() => auth.isLoggedIn, (loggedIn) => {
 })
 
 const showMobileTab = computed(() =>
-  auth.isLoggedIn && auth.role === 'RESIDENT' && isMobile.value)
+  auth.isLoggedIn && auth.role === 'RESIDENT' && isMobile.value && !route.path.startsWith('/my/repairs/new'))
 
 const readonlyMode = computed(() =>
   isMobileReadonlyRoute(route.path, auth.role, isMobile.value))

@@ -125,7 +125,7 @@ onMounted(load)
     <div v-else class="todo-empty">
       <p class="todo-empty__title">暂无待办</p>
       <div class="todo-empty__actions">
-        <button type="button" class="empty-action" @click="go('/my/repairs')">去报修</button>
+        <button type="button" class="empty-action" @click="go('/my/repairs/new')">去报修</button>
         <button type="button" class="empty-action empty-action--primary" @click="go('/my/bills')">去缴费</button>
       </div>
     </div>

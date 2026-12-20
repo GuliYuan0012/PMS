@@ -3,7 +3,9 @@
 export const ORDER_CATEGORY = {
   WATER: '水暖',
   ELECTRIC: '电气',
+  ELEVATOR: '电梯',
   DOOR: '门窗',
+  PUBLIC: '公共设施',
   OTHER: '其他'
 }
 

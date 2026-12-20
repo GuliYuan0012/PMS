@@ -105,6 +105,12 @@ const routes = [
     meta: { title: '我的账单', requiresAuth: true, roles: ['RESIDENT'] }
   },
   {
+    path: '/my/repairs/new',
+    name: 'repair-create',
+    component: () => import('@/views/RepairCreateView.vue'),
+    meta: { title: '我要报修', requiresAuth: true, roles: ['RESIDENT'] }
+  },
+  {
     path: '/my/repairs',
     name: 'my-repairs',
     component: () => import('@/views/MyRepairsView.vue'),
