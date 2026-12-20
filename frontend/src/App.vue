@@ -4,6 +4,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import AppHeader from '@/components/AppHeader.vue'
 import AppSidebar from '@/components/AppSidebar.vue'
+import GlobalLoadingBar from '@/components/GlobalLoadingBar.vue'
+import RouteProgressBar from '@/components/RouteProgressBar.vue'
 
 const auth = useAuthStore()
 const { isMobile, isTablet, isDesktop } = useBreakpoint()
@@ -26,6 +28,8 @@ const shellClass = computed(() => ({
 
 <template>
   <div class="app-shell" :class="shellClass">
+    <GlobalLoadingBar />
+    <RouteProgressBar />
     <AppHeader :show-menu-button="isMobile" @toggle-menu="drawerOpen = true" />
     <div class="app-body">
       <!-- ≥992 常驻侧栏；768~991 折叠图标栏；<768 使用抽屉 -->

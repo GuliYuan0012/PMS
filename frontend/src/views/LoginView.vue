@@ -1,16 +1,16 @@
 <script setup>
-import { reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { useSubmitGuard } from '@/composables/useSubmitGuard'
+import AppIcon from '@/components/AppIcon.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 
 const formRef = ref()
-const loading = ref(false)
-
 const form = reactive({ phone: '', password: '' })
 
 const rules = {
@@ -24,161 +24,153 @@ const rules = {
   ]
 }
 
-async function submit() {
-  const valid = await formRef.value.validate().catch(() => false)
-  if (!valid) return
-  loading.value = true
+// ---------- 失败锁定倒计时 ----------
+const LOCK_STORAGE_KEY = 'pms_login_lock'
+const lockedUntil = ref(0)
+const lockPhone = ref('')
+const now = ref(Date.now())
+let lockTimer = null
+
+const remainingSeconds = computed(() =>
+  Math.max(0, Math.ceil((lockedUntil.value - now.value) / 1000)))
+const locked = computed(() =>
+  remainingSeconds.value > 0 && form.phone.trim() === lockPhone.value)
+const lockText = computed(() => {
+  const s = remainingSeconds.value
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+})
+
+function tickLock() {
+  now.value = Date.now()
+  if (lockedUntil.value <= now.value) {
+    stopLockTimer()
+    lockedUntil.value = 0
+    lockPhone.value = ''
+    localStorage.removeItem(LOCK_STORAGE_KEY)
+  }
+}
+function stopLockTimer() {
+  if (lockTimer) {
+    clearInterval(lockTimer)
+    lockTimer = null
+  }
+}
+function startLockTimer(until, phone) {
+  lockedUntil.value = until
+  lockPhone.value = phone
+  now.value = Date.now()
+  localStorage.setItem(LOCK_STORAGE_KEY, JSON.stringify({ phone, until }))
+  if (!lockTimer) lockTimer = setInterval(tickLock, 1000)
+}
+function restoreLock() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOCK_STORAGE_KEY) || 'null')
+    if (saved && saved.until > Date.now() && saved.phone) {
+      form.phone = saved.phone
+      startLockTimer(saved.until, saved.phone)
+    } else {
+      localStorage.removeItem(LOCK_STORAGE_KEY)
+    }
+  } catch {
+    localStorage.removeItem(LOCK_STORAGE_KEY)
+  }
+}
+function clearLock() {
+  stopLockTimer()
+  lockedUntil.value = 0
+  lockPhone.value = ''
+  localStorage.removeItem(LOCK_STORAGE_KEY)
+}
+/** 账号被锁定时后端消息形如「账号已锁定，请 10 分钟后再试」 */
+function applyLockFromMessage(message) {
+  const match = String(message || '').match(/(\d+)\s*分钟/)
+  const minutes = Math.max(1, Number(match?.[1] || 10))
+  startLockTimer(Date.now() + minutes * 60 * 1000, form.phone.trim())
+}
+
+const { submitting, run } = useSubmitGuard(async () => {
   try {
     await auth.login({ ...form })
+    clearLock()
     ElMessage.success('登录成功')
     const redirect = route.query.redirect
     router.replace(typeof redirect === 'string' ? redirect : '/')
-  } catch {
-    // 错误提示由 axios 拦截器统一处理
-  } finally {
-    loading.value = false
+  } catch (err) {
+    const code = err?.bizCode ?? err?.response?.data?.code
+    const message = err?.bizMessage || err?.response?.data?.message || err?.message || ''
+    if (Number(code) === 1003 && /锁定/.test(message)) {
+      applyLockFromMessage(message)
+    }
   }
+})
+
+async function submit() {
+  if (locked.value) {
+    ElMessage.warning(`账号已锁定，请 ${lockText.value} 后重试`)
+    return
+  }
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+  await run()
 }
+
+watch(() => form.phone, (value) => {
+  // 切换到另一个手机号（非锁定账号）时自动解除提示
+  if (value.trim() !== lockPhone.value && remainingSeconds.value > 0) {
+    stopLockTimer()
+    lockedUntil.value = 0
+  }
+})
+
+onMounted(restoreLock)
+onBeforeUnmount(stopLockTimer)
 </script>
 
 <template>
   <div class="auth-page">
-    <section class="hero">
-      <div class="hero-badge">PMS · 物业管理</div>
-      <h1>让社区服务<br />更简单、更透明</h1>
-      <p>报修进度实时可见，账单在线缴纳，维修师傅评分透明可查。</p>
-      <ul class="hero-points">
-        <li>一键报修，进度全程可追踪</li>
-        <li>账单在线缴纳，支持多种渠道</li>
-        <li>卖家信用五维评分，服务有据可依</li>
-      </ul>
-    </section>
+    <div class="auth-shell">
+      <div class="auth-brand">
+        <span class="auth-brand__mark">P</span>
+        <span>物业管理系统</span>
+        <span class="auth-brand__tag">PMS</span>
+      </div>
 
-    <el-card class="auth-card" shadow="never">
-      <h2 class="title">登录</h2>
-      <p class="subtitle">物业管理系统</p>
+      <el-card class="auth-card" shadow="never">
+        <h2 class="auth-title">欢迎回来</h2>
+        <p class="auth-subtitle">登录后继续使用物业管理系统</p>
 
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="submit">
-        <el-form-item label="学号 / 手机号" prop="phone">
-          <el-input v-model="form.phone" placeholder="7~12 位数字" maxlength="12" clearable size="large" />
-        </el-form-item>
-        <el-form-item label="密码" prop="password">
-          <el-input v-model="form.password" type="password" show-password placeholder="至少 8 位，含字母和数字" size="large" />
-        </el-form-item>
-        <el-button type="primary" class="submit" :loading="loading" size="large" @click="submit">
-          登 录
-        </el-button>
-      </el-form>
+        <div v-if="locked" class="auth-lock" role="alert">
+          <AppIcon name="lock" :size="18" />
+          <div>
+            <strong>账号已锁定</strong>
+            <span>请于 <span class="auth-lock__time">{{ lockText }}</span> 后重试，或更换手机号登录</span>
+          </div>
+        </div>
 
-      <p class="switch">
-        没有账号？<router-link to="/register">立即注册</router-link>
-      </p>
-    </el-card>
+        <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="submit">
+          <el-form-item label="学号 / 手机号" prop="phone">
+            <el-input v-model="form.phone" placeholder="7~12 位数字" maxlength="12" clearable />
+          </el-form-item>
+          <el-form-item label="密码" prop="password">
+            <el-input v-model="form.password" type="password" show-password placeholder="至少 8 位，含字母和数字" />
+          </el-form-item>
+          <el-button
+            type="primary"
+            class="auth-submit"
+            native-type="button"
+            :loading="submitting"
+            :disabled="submitting || locked"
+            @click="submit"
+          >
+            {{ locked ? `已锁定 ${lockText}` : '登 录' }}
+          </el-button>
+        </el-form>
+
+        <p class="auth-switch">
+          没有账号？<router-link to="/register">立即注册</router-link>
+        </p>
+        <p class="auth-footnote">连续多次登录失败将临时锁定账号，请稍后再试</p>
+      </el-card>
+    </div>
   </div>
 </template>
-
-<style scoped>
-.auth-page {
-  min-height: calc(100vh - 62px);
-  display: grid;
-  grid-template-columns: 1.1fr 420px;
-  align-items: center;
-  gap: 56px;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 40px 24px;
-}
-.hero-badge {
-  display: inline-block;
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  color: var(--pms-primary);
-  background: #eaf0ff;
-  margin-bottom: 20px;
-}
-.hero h1 {
-  font-size: 40px;
-  line-height: 1.25;
-  margin: 0 0 16px;
-  background: linear-gradient(120deg, var(--pms-primary), var(--pms-accent));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.hero p {
-  color: var(--pms-muted);
-  font-size: 15px;
-  line-height: 1.8;
-  max-width: 460px;
-}
-.hero-points {
-  margin: 24px 0 0;
-  padding: 0;
-  list-style: none;
-  color: #374151;
-  font-size: 14px;
-}
-.hero-points li {
-  padding-left: 26px;
-  position: relative;
-  margin-bottom: 12px;
-}
-.hero-points li::before {
-  content: "✓";
-  position: absolute;
-  left: 0;
-  top: -1px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  font-size: 11px;
-  line-height: 18px;
-  text-align: center;
-  color: #fff;
-  background: linear-gradient(135deg, var(--pms-primary), var(--pms-accent));
-}
-.auth-card {
-  padding: 12px 8px;
-}
-.title {
-  margin: 0 0 4px;
-  font-size: 26px;
-  font-weight: 700;
-}
-.subtitle {
-  margin: 0 0 24px;
-  color: var(--pms-muted);
-  font-size: 13px;
-}
-.submit {
-  width: 100%;
-  margin-top: 8px;
-  height: 44px;
-  font-size: 15px;
-  font-weight: 600;
-  background: linear-gradient(120deg, var(--pms-primary), var(--pms-accent));
-  border: none;
-  box-shadow: 0 8px 20px rgba(47, 107, 255, 0.32);
-}
-.switch {
-  margin: 18px 0 0;
-  text-align: center;
-  font-size: 13px;
-  color: var(--pms-muted);
-}
-.switch a {
-  color: var(--pms-primary);
-  text-decoration: none;
-  font-weight: 600;
-}
-@media (max-width: 900px) {
-  .auth-page { grid-template-columns: 1fr; gap: 24px; }
-  .hero { text-align: center; }
-  .hero p { margin: 0 auto; }
-  .hero-points { display: inline-block; text-align: left; }
-  .hero h1 { font-size: 30px; }
-}
-</style>

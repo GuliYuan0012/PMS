@@ -6,6 +6,7 @@ import './styles/tokens.css'
 import './styles/breakpoints.css'
 import './styles/element-overrides.css'
 import './styles/theme.css'
+import './styles/auth.css'
 
 import App from './App.vue'
 import router from './router'

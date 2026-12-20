@@ -1,8 +1,22 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+import { resolveErrorMessage } from '@/config/errorCodes'
+import { beginRequest, endRequest } from '@/composables/useRequestLoading'
 
 export const TOKEN_KEY = 'pms_token'
 export const USER_KEY = 'pms_user'
+
+const MUTATION_METHODS = new Set(['post', 'put', 'patch', 'delete'])
+/** 正在进行中的写请求（方法+URL+参数+体），用于全局防重复提交 */
+const pendingMutations = new Map()
+
+function notifyError(message) {
+  ElMessage({ type: 'error', message, grouping: true, duration: 3000, showClose: true })
+}
+
+function notifyInfo(message) {
+  ElMessage({ type: 'info', message, grouping: true, duration: 2000 })
+}
 
 /** 认证失效（未登录/令牌过期）时统一清态并回登录页。 */
 function handleUnauthorized() {
@@ -11,6 +25,44 @@ function handleUnauthorized() {
   if (!window.location.pathname.startsWith('/login')) {
     const redirect = encodeURIComponent(window.location.pathname + window.location.search)
     window.location.href = `/login?redirect=${redirect}`
+  }
+}
+
+function isLoginConfig(config) {
+  return String(config?.url || '').includes('/auth/login')
+}
+
+function mutationKey(config) {
+  const method = String(config.method || 'get').toLowerCase()
+  if (!MUTATION_METHODS.has(method)) return null
+  // FormData（文件上传）不做去重键，避免不同文件被误判为重复请求
+  if (typeof FormData !== 'undefined' && config.data instanceof FormData) return null
+  let data = config.data
+  if (data !== undefined && data !== null && typeof data !== 'string') {
+    try { data = JSON.stringify(data) } catch { data = String(data) }
+  }
+  let params = config.params
+  if (params !== undefined && params !== null && typeof params !== 'string') {
+    try { params = JSON.stringify(params) } catch { params = String(params) }
+  }
+  return `${method} ${config.url || ''} ${params || ''} ${data || ''}`
+}
+
+function attachBizError(error, code, backendMessage, friendlyMessage) {
+  error.bizCode = code
+  error.bizMessage = backendMessage || friendlyMessage || ''
+  error.friendlyMessage = friendlyMessage || backendMessage || ''
+  return error
+}
+
+function releaseMutation(config) {
+  if (config?.__mutationKey) pendingMutations.delete(config.__mutationKey)
+}
+
+function finishLoading(config) {
+  if (config?.__loading) {
+    config.__loading = false
+    endRequest()
   }
 }
 
@@ -24,47 +76,87 @@ request.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+
+  const key = mutationKey(config)
+  if (key) {
+    if (pendingMutations.has(key)) {
+      const err = new Error('请勿重复提交')
+      err.isDuplicateSubmit = true
+      err.config = config
+      return Promise.reject(err)
+    }
+    pendingMutations.set(key, true)
+    config.__mutationKey = key
+  }
+
+  config.__loading = true
+  beginRequest()
   return config
 })
 
 request.interceptors.response.use(
   (response) => {
+    finishLoading(response.config)
+    releaseMutation(response.config)
+
     const body = response.data
+    const config = response.config || {}
     if (!body || typeof body.code === 'undefined') {
-      ElMessage.error('响应格式不正确')
+      notifyError('响应格式不正确，请稍后重试')
       return Promise.reject(new Error('INVALID_RESPONSE'))
     }
+
+    const login = isLoginConfig(config)
     if (body.code === 1002) {
-      ElMessage.error('登录已失效，请重新登录')
-      handleUnauthorized()
-      return Promise.reject(new Error('UNAUTHORIZED'))
+      const message = resolveErrorMessage({ code: 1002, message: body.message, login })
+      notifyError(message)
+      const err = attachBizError(new Error(message), 1002, body.message, message)
+      if (!login) handleUnauthorized()
+      return Promise.reject(err)
     }
+
     if (body.code !== 0) {
-      ElMessage.error(body.message || '请求失败')
-      return Promise.reject(new Error(body.message || `业务错误 ${body.code}`))
+      const message = resolveErrorMessage({ code: body.code, message: body.message, login })
+      notifyError(message)
+      return Promise.reject(attachBizError(new Error(message), body.code, body.message, message))
     }
+
     return body.data
   },
   (error) => {
+    if (error.isDuplicateSubmit) {
+      notifyInfo('操作正在处理中，请勿重复提交')
+      return Promise.reject(error)
+    }
+
+    const config = error.config || {}
+    finishLoading(config)
+    releaseMutation(config)
+
     const status = error.response?.status
     const body = error.response?.data
-    if (status === 401 || body?.code === 1002) {
-      ElMessage.error('登录已失效，请重新登录')
+    const code = body?.code
+    const login = isLoginConfig(config)
+    const timeout = error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+    const network = !error.response
+
+    if (login) {
+      // 登录接口：不触发“登录失效”跳转，展示具体原因（密码错误/账号锁定/禁用）
+      const message = resolveErrorMessage({ code: code ?? status, status, message: body?.message, login: true, timeout, network })
+      notifyError(message)
+      return Promise.reject(attachBizError(error, code ?? status, body?.message, message))
+    }
+
+    if (status === 401 || code === 1002) {
+      const message = resolveErrorMessage({ code: 1002, status: 401, message: body?.message })
+      notifyError(message)
       handleUnauthorized()
-      return Promise.reject(error)
+      return Promise.reject(attachBizError(error, code ?? 1002, body?.message, message))
     }
-    if (status === 403 || body?.code === 1003) {
-      ElMessage.error(body?.message || '无权访问该资源')
-      return Promise.reject(error)
-    }
-    if (body?.message) {
-      ElMessage.error(body.message)
-    } else if (error.code === 'ECONNABORTED') {
-      ElMessage.error('请求超时，请稍后重试')
-    } else {
-      ElMessage.error('网络异常，请检查后端服务是否启动')
-    }
-    return Promise.reject(error)
+
+    const message = resolveErrorMessage({ code, status, message: body?.message, timeout, network })
+    if (!config.silentError) notifyError(message)
+    return Promise.reject(attachBizError(error, code ?? status, body?.message, message))
   }
 )
 

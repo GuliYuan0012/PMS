@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { startRouteProgress, doneRouteProgress } from '@/composables/useRouteProgress'
 
 const routes = [
   {
@@ -223,7 +224,9 @@ const routes = [
   },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/'
+    name: 'not-found',
+    component: () => import('@/views/NotFoundView.vue'),
+    meta: { title: '页面不存在' }
   }
 ]
 
@@ -233,6 +236,7 @@ const router = createRouter({
 })
 
 router.beforeEach((to) => {
+  startRouteProgress()
   const auth = useAuthStore()
 
   // 已登录用户不再进入登录/注册页
@@ -254,7 +258,12 @@ router.beforeEach((to) => {
 })
 
 router.afterEach((to) => {
+  doneRouteProgress()
   document.title = to.meta?.title ? `${to.meta.title} - 物业管理系统` : '物业管理系统'
+})
+
+router.onError(() => {
+  doneRouteProgress()
 })
 
 export default router

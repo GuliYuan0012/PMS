@@ -3,13 +3,12 @@ import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
+import { useSubmitGuard } from '@/composables/useSubmitGuard'
 
 const auth = useAuthStore()
 const router = useRouter()
 
 const formRef = ref()
-const loading = ref(false)
-
 const form = reactive({
   phone: '',
   realName: '',
@@ -44,10 +43,7 @@ const rules = {
   ]
 }
 
-async function submit() {
-  const valid = await formRef.value.validate().catch(() => false)
-  if (!valid) return
-  loading.value = true
+const { submitting, run } = useSubmitGuard(async () => {
   try {
     await auth.register({
       phone: form.phone,
@@ -57,71 +53,59 @@ async function submit() {
     ElMessage.success('注册成功，请登录')
     router.push('/login')
   } catch {
-    // 错误提示由拦截器统一处理
-  } finally {
-    loading.value = false
+    // 错误提示由全局拦截器统一处理
   }
+})
+
+async function submit() {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+  await run()
 }
 </script>
 
 <template>
   <div class="auth-page">
-    <el-card class="auth-card" shadow="never">
-      <h2 class="title">注册</h2>
-      <p class="subtitle">注册后自动成为住户角色</p>
-
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="submit">
-        <el-form-item label="学号 / 手机号" prop="phone">
-          <el-input v-model="form.phone" placeholder="7~12 位数字" maxlength="12" clearable />
-        </el-form-item>
-        <el-form-item label="昵称" prop="realName">
-          <el-input v-model="form.realName" placeholder="2~20 个字" maxlength="20" clearable />
-        </el-form-item>
-        <el-form-item label="密码" prop="password">
-          <el-input v-model="form.password" type="password" show-password placeholder="至少 8 位，含字母和数字" />
-        </el-form-item>
-        <el-form-item label="确认密码" prop="confirmPassword">
-          <el-input v-model="form.confirmPassword" type="password" show-password placeholder="再次输入密码" />
-        </el-form-item>
-        <el-button type="primary" class="submit" :loading="loading" @click="submit">
-          注册
-        </el-button>
-      </el-form>
-
-      <div class="footer">
-        已有账号？
-        <el-link type="primary" :underline="false" @click="router.push('/login')">去登录</el-link>
+    <div class="auth-shell">
+      <div class="auth-brand">
+        <span class="auth-brand__mark">P</span>
+        <span>物业管理系统</span>
+        <span class="auth-brand__tag">PMS</span>
       </div>
-    </el-card>
+
+      <el-card class="auth-card" shadow="never">
+        <h2 class="auth-title">创建账号</h2>
+        <p class="auth-subtitle">注册后自动成为住户角色</p>
+
+        <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @keyup.enter="submit">
+          <el-form-item label="学号 / 手机号" prop="phone">
+            <el-input v-model="form.phone" placeholder="7~12 位数字" maxlength="12" clearable />
+          </el-form-item>
+          <el-form-item label="昵称" prop="realName">
+            <el-input v-model="form.realName" placeholder="2~20 个字" maxlength="20" clearable />
+          </el-form-item>
+          <el-form-item label="密码" prop="password">
+            <el-input v-model="form.password" type="password" show-password placeholder="至少 8 位，含字母和数字" />
+          </el-form-item>
+          <el-form-item label="确认密码" prop="confirmPassword">
+            <el-input v-model="form.confirmPassword" type="password" show-password placeholder="再次输入密码" />
+          </el-form-item>
+          <el-button
+            type="primary"
+            class="auth-submit"
+            native-type="button"
+            :loading="submitting"
+            :disabled="submitting"
+            @click="submit"
+          >
+            注 册
+          </el-button>
+        </el-form>
+
+        <p class="auth-switch">
+          已有账号？<router-link to="/login">去登录</router-link>
+        </p>
+      </el-card>
+    </div>
   </div>
 </template>
-
-<style scoped>
-.auth-page {
-  display: flex;
-  justify-content: center;
-  padding-top: 48px;
-}
-.auth-card {
-  width: 420px;
-}
-.title {
-  margin: 0;
-  font-size: 22px;
-}
-.subtitle {
-  margin: 4px 0 20px;
-  color: #909399;
-  font-size: 13px;
-}
-.submit {
-  width: 100%;
-  margin-top: 8px;
-}
-.footer {
-  margin-top: 16px;
-  font-size: 13px;
-  color: #909399;
-  text-align: center;
-}
-</style>
