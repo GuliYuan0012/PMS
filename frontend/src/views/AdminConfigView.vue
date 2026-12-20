@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listConfigs, createConfig, updateConfig } from '@/api/config'
+import PageGuide from '@/components/PageGuide.vue'
 
 const loading = ref(false)
 const list = ref([])
@@ -106,6 +107,7 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <PageGuide />
     <div class="page-head">
       <h2 class="page-title">系统配置</h2>
       <p class="page-subtitle">

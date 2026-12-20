@@ -36,7 +36,16 @@ const residentMenus = computed(() => {
 
 const adminGroups = computed(() => menuGroupsForRole(auth.role))
 const hasMenus = computed(() => residentMenus.value.length > 0 || adminGroups.value.length > 0)
-const defaultOpenGroups = computed(() => adminGroups.value.filter((g) => g.defaultOpen).map((g) => g.key))
+const defaultOpenGroups = computed(() => {
+  const keys = []
+  for (const group of adminGroups.value) {
+    if (group.defaultOpen) keys.push(group.key)
+    for (const sub of group.subGroups || []) {
+      if (sub.defaultOpen) keys.push(sub.key)
+    }
+  }
+  return keys
+})
 
 // 账单出账/缴费流水共用 /admin/bills，用 query 区分高亮；其他路由使用 path
 const activeMenu = computed(() => {
@@ -82,10 +91,24 @@ function onSelect(index) {
             <AppIcon :name="group.icon" :size="18" />
             <span>{{ group.title }}</span>
           </template>
-          <el-menu-item v-for="m in group.items" :key="m.key" :index="m.path">
+          <el-menu-item v-for="m in group.items || []" :key="m.key" :index="m.path">
             <AppIcon :name="m.icon" :size="18" />
             <template #title>{{ m.label }}</template>
           </el-menu-item>
+          <el-sub-menu
+            v-for="sub in group.subGroups || []"
+            :key="sub.key"
+            :index="sub.key"
+          >
+            <template #title>
+              <AppIcon :name="sub.icon || 'gear'" :size="16" />
+              <span>{{ sub.title }}</span>
+            </template>
+            <el-menu-item v-for="m in sub.items || []" :key="m.key" :index="m.path">
+              <AppIcon :name="m.icon" :size="16" />
+              <template #title>{{ m.label }}</template>
+            </el-menu-item>
+          </el-sub-menu>
         </el-sub-menu>
       </template>
     </el-menu>
@@ -151,6 +174,20 @@ function onSelect(index) {
 }
 .side-menu :deep(.el-sub-menu .el-menu-item) {
   padding-left: 40px !important;
+}
+.side-menu :deep(.el-sub-menu .el-sub-menu__title) {
+  padding-left: 40px !important;
+  height: 38px;
+  line-height: 38px;
+  font-size: var(--pms-font-size-13, 13px);
+  font-weight: var(--pms-font-weight-medium);
+  color: var(--pms-color-text-secondary);
+}
+.side-menu :deep(.el-sub-menu .el-sub-menu .el-menu-item) {
+  padding-left: 56px !important;
+  height: 38px;
+  line-height: 38px;
+  font-size: var(--pms-font-size-13, 13px);
 }
 .side-menu :deep(.el-menu-item.is-active) {
   color: var(--pms-color-primary);

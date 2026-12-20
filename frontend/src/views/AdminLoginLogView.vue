@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { listLoginLogs, downloadLoginLogs } from '@/api/loginlog'
 import ListPage from '@/components/ListPage.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
 import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
@@ -89,7 +90,9 @@ onMounted(load)
 </script>
 
 <template>
-  <ListPage
+  <div class="guide-page">
+    <PageGuide />
+    <ListPage
     title="登录日志"
     subtitle="记录登录成功 / 失败 / 锁定（只记录手机号、IP、UA，不记录密码）；IP 仅信任可信代理的 X-Forwarded-For"
     :columns="columns"
@@ -124,9 +127,11 @@ onMounted(load)
     <template #result="{ row }">
       <StatusBadge module="LOGIN_RESULT" :status="row.result" size="sm" />
     </template>
-  </ListPage>
+    </ListPage>
+  </div>
 </template>
 
 <style scoped>
+.guide-page { display: flex; flex-direction: column; gap: var(--pms-spacing-12); width: 100%; }
 .sub { color: var(--pms-muted); font-size: var(--pms-font-size-12); }
 </style>

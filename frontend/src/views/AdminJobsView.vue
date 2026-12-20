@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listJobs, getJobRuns, triggerJob } from '@/api/jobs'
 import StatusBadge from '@/components/StatusBadge.vue'
+import PageGuide from '@/components/PageGuide.vue'
 
 const TRIGGER = { CRON: '自动', MANUAL: '手动' }
 
@@ -68,6 +69,7 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <PageGuide />
     <div class="page-head">
       <h2 class="page-title">定时任务</h2>
       <p class="page-subtitle">

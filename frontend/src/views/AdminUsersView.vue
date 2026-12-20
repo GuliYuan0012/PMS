@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/api/request'
 import ListPage from '@/components/ListPage.vue'
+import PageGuide from '@/components/PageGuide.vue'
 import ListActions from '@/components/ListActions.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { statusOptions } from '@/config/statusMap'
@@ -111,7 +112,9 @@ onMounted(load)
 </script>
 
 <template>
-  <ListPage
+  <div class="guide-page">
+    <PageGuide />
+    <ListPage
     title="用户管理"
     subtitle="查看账号信息并启用/禁用账号"
     :columns="columns"
@@ -145,5 +148,10 @@ onMounted(load)
     <template #row-actions="{ row }">
       <ListActions :row="row" :actions="rowActions(row)" @action="onUserAction" />
     </template>
-  </ListPage>
+    </ListPage>
+  </div>
 </template>
+
+<style scoped>
+.guide-page { display: flex; flex-direction: column; gap: var(--pms-spacing-12); width: 100%; }
+</style>

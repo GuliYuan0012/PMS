@@ -50,14 +50,41 @@ export const ADMIN_MENU_GROUPS = Object.freeze([
     icon: 'gear',
     defaultOpen: false,
     roles: ['ADMIN'],
-    items: [
-      { key: 'users', label: '用户管理', icon: 'users', path: '/admin/users' },
-      { key: 'permissions', label: '权限配置', icon: 'shield', path: '/admin/permissions' },
-      { key: 'ranking', label: '排名配置', icon: 'trophy', path: '/admin/ranking-config' },
-      { key: 'configs', label: '配置中心', icon: 'gear', path: '/admin/configs' },
-      { key: 'jobs', label: '定时任务', icon: 'clock', path: '/admin/jobs' },
-      { key: 'audit-logs', label: '审计日志', icon: 'list', path: '/admin/audit-logs' },
-      { key: 'login-logs', label: '登录日志', icon: 'list', path: '/admin/login-logs' }
+    subGroups: [
+      {
+        key: 'system-access',
+        title: '用户与权限',
+        icon: 'users',
+        defaultOpen: true,
+        roles: ['ADMIN'],
+        items: [
+          { key: 'users', label: '用户管理', icon: 'users', path: '/admin/users' },
+          { key: 'permissions', label: '权限配置', icon: 'shield', path: '/admin/permissions' }
+        ]
+      },
+      {
+        key: 'system-business',
+        title: '业务配置',
+        icon: 'gear',
+        defaultOpen: true,
+        roles: ['ADMIN'],
+        items: [
+          { key: 'ranking', label: '排名配置', icon: 'trophy', path: '/admin/ranking-config' },
+          { key: 'configs', label: '配置中心', icon: 'gear', path: '/admin/configs' }
+        ]
+      },
+      {
+        key: 'system-ops',
+        title: '运维',
+        icon: 'clock',
+        defaultOpen: true,
+        roles: ['ADMIN'],
+        items: [
+          { key: 'jobs', label: '定时任务', icon: 'clock', path: '/admin/jobs' },
+          { key: 'audit-logs', label: '审计日志', icon: 'list', path: '/admin/audit-logs' },
+          { key: 'login-logs', label: '登录日志', icon: 'list', path: '/admin/login-logs' }
+        ]
+      }
     ]
   }
 ])

@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/api/request'
+import PageGuide from '@/components/PageGuide.vue'
 
 const loading = ref(false)
 const saving = ref(false)
@@ -54,6 +55,7 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <PageGuide />
     <div class="page-head">
       <h2 class="page-title">权限配置</h2>
       <p class="page-subtitle">为每种角色勾选可用权限点，保存后重新登录生效</p>

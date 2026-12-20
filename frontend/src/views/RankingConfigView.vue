@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getRankingConfig, updateRankingConfig } from '@/api/ranking'
+import PageGuide from '@/components/PageGuide.vue'
 
 const dims = [
   { key: 'rating', label: '评分质量' },
@@ -49,6 +50,7 @@ onMounted(load)
 
 <template>
   <div class="page">
+    <PageGuide />
     <div class="page-head">
       <h2 class="page-title">排名配置</h2>
       <p class="page-subtitle">调整五维权重，合计需为 100%</p>
