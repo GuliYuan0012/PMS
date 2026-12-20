@@ -1,221 +1,546 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { paymentList, sellerPaymentsAll, confirmPayment, rejectPayment } from '@/api/admin'
+import { sellerPaymentsAll, confirmPayment, rejectPayment } from '@/api/admin'
 import request from '@/api/request'
 import { PAYMENT_CHANNEL, label } from '@/utils/labels'
 import { formatDateTime, formatMoney } from '@/utils/format'
-import ListPage from '@/components/ListPage.vue'
-import ListActions from '@/components/ListActions.vue'
-import StatusBadge from '@/components/StatusBadge.vue'
+import { useAuthStore } from '@/stores/auth'
+import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
-import { DANGER_CONFIRM } from '@/config/confirmMessages'
-import { statusLabel } from '@/config/statusMap'
+import ResponsiveDatePicker from '@/components/ResponsiveDatePicker.vue'
+import StatusBadge from '@/components/StatusBadge.vue'
 
 const route = useRoute()
-const router = useRouter()
-const statusFilter = computed(() => String(route.query.status || '').toUpperCase())
+const auth = useAuthStore()
+
+const activeTab = ref(route.query.action === 'generate' ? 'bills' : 'payments')
 const pageTitle = computed(() => route.query.action === 'generate' ? '账单出账' : route.query.view === 'payments' ? '缴费流水' : '费用管理')
-const pageSubtitle = computed(() => route.query.action === 'generate' ? '按账期批量生成住户账单' : route.query.view === 'payments' ? '查看并确认住户的缴费流水' : '确认或驳回住户的缴费流水')
+const pageSubtitle = computed(() => route.query.action === 'generate' ? '选择账期一键生成账单' : route.query.view === 'payments' ? '确认或驳回住户的缴费流水' : '确认缴费流水与管理账单')
 
-const loading = ref(false)
-const list = ref([])
-const total = ref(0)
-const page = ref(1)
-const pageSize = ref(10)
+// 待确认流水
+const paymentsLoading = ref(false)
+const pendingPayments = ref([])
+const paymentPage = ref(1)
+const paymentPageSize = ref(10)
 
-const dialog = ref(false)
-const current = ref(null)
-const reason = ref('')
-
-const genDialog = ref(false)
-const feeItems = ref([])
-const genForm = reactive({ period: '', feeItemId: '' })
-
-const columns = [
-  { prop: 'id', label: '#', width: 70, priority: 'low' },
-  { prop: 'billId', label: '账单', width: 90, priority: 'medium' },
-  { prop: 'payerId', label: '付款人', width: 100, priority: 'medium' },
+const paymentColumns = [
+  { prop: 'id', label: '流水号', width: 90, priority: 'high', formatter: (row) => `#${row.id}` },
+  { prop: 'payerId', label: '业主', width: 110, priority: 'high', slot: 'owner' },
+  { prop: 'billId', label: '房间', minWidth: 150, priority: 'high', slot: 'room' },
   { prop: 'amountFen', label: '金额', width: 120, priority: 'high', align: 'right', formatter: (row) => formatMoney(row.amountFen) },
   { prop: 'channel', label: '渠道', width: 100, priority: 'high', slot: 'channel' },
-  { prop: 'status', label: '状态', width: 110, priority: 'high', slot: 'status' },
-  { prop: 'createdAt', label: '创建时间', width: 180, priority: 'high', formatter: (row) => formatDateTime(row.createdAt) }
+  { prop: 'createdAt', label: '时间', width: 170, priority: 'high', formatter: (row) => formatDateTime(row.createdAt) }
 ]
 
-async function openGenerate() {
-  genForm.period = new Date().toISOString().slice(0, 7)
-  genForm.feeItemId = ''
-  feeItems.value = await request.get('/admin/fee-items')
-  genDialog.value = true
+const pagedPayments = computed(() => {
+  const start = (paymentPage.value - 1) * paymentPageSize.value
+  return pendingPayments.value.slice(start, start + paymentPageSize.value)
+})
+
+// 账单列表
+const billsLoading = ref(false)
+const bills = ref([])
+const billPage = ref(1)
+const billPageSize = ref(10)
+
+const billColumns = [
+  { prop: 'room', label: '房间', minWidth: 150, priority: 'high', slot: 'billRoom' },
+  { prop: 'fee_name', label: '费用项', width: 130, priority: 'high', slot: 'billFee' },
+  { prop: 'period', label: '账期', width: 100, priority: 'high' },
+  { prop: 'amount_fen', label: '金额', width: 120, priority: 'high', align: 'right', formatter: (row) => formatMoney(row.amount_fen) },
+  { prop: 'status', label: '状态', width: 100, priority: 'high', slot: 'billStatus' }
+]
+
+const pagedBills = computed(() => {
+  const start = (billPage.value - 1) * billPageSize.value
+  return bills.value.slice(start, start + billPageSize.value)
+})
+
+const users = ref([])
+const userMap = computed(() => Object.fromEntries(users.value.map((user) => [Number(user.id), user])))
+const billMap = computed(() => Object.fromEntries(bills.value.map((bill) => [Number(bill.id), bill])))
+
+function payerName(payment) {
+  const user = userMap.value[Number(payment.payerId)]
+  if (user?.realName) return user.realName
+  return payment.payerId ? `业主 #${payment.payerId}` : '—'
 }
 
-async function doGenerate() {
-  if (!genForm.period || !genForm.feeItemId) {
-    ElMessage.warning('请选择账期和费用项目')
-    return
+function paymentRoom(payment) {
+  const bill = billMap.value[Number(payment.billId)]
+  if (!bill) return payment.billId ? `账单 #${payment.billId}` : '—'
+  return `${bill.building_no || ''}栋${bill.unit_no || ''}单元${bill.room_no || ''}` || `房间 #${bill.house_id}`
+}
+
+function billRoom(bill) {
+  return `${bill.building_no || ''}栋${bill.unit_no || ''}单元${bill.room_no || ''}` || `房间 #${bill.house_id}`
+}
+
+function billFee(bill) {
+  return bill.fee_name || (bill.fee_item_id ? `费用项 #${bill.fee_item_id}` : '—')
+}
+
+async function fetchPaged(url, params = {}) {
+  const all = []
+  let current = 1
+  let totalCount = 0
+  while (current <= 50) {
+    const data = await request.get(url, {
+      params: { ...params, page: current, pageSize: 50 },
+      silentError: true
+    })
+    const part = data.list || []
+    all.push(...part)
+    totalCount = Number(data.total || all.length)
+    if (all.length >= totalCount || !part.length) break
+    current += 1
   }
-  const r = await request.post('/admin/bills/generate', {
-    period: genForm.period,
-    feeItemId: Number(genForm.feeItemId)
-  })
-  ElMessage.success(`出账完成：新增 ${r.inserted} 张，跳过 ${r.skipped} 张`)
-  genDialog.value = false
+  return all
 }
 
-async function load() {
-  loading.value = true
+async function loadUsers() {
+  // 员工无 user:read；管理员可拉取用户列表用于业主姓名
+  if (auth.role !== 'ADMIN') return
   try {
-    if (statusFilter.value) {
-      // 现有 /payments/my 无状态筛选参数：工作台跳转时按状态聚合过滤（分页由前端切片）
-      const all = await sellerPaymentsAll()
-      const filtered = all.filter((row) => row.status === statusFilter.value)
-      total.value = filtered.length
-      const start = (page.value - 1) * pageSize.value
-      list.value = filtered.slice(start, start + pageSize.value)
-    } else {
-      const data = await paymentList(page.value, pageSize.value)
-      list.value = data.list
-      total.value = data.total
-    }
+    users.value = await fetchPaged('/admin/users')
+  } catch {
+    users.value = []
+  }
+}
+
+async function loadPayments() {
+  paymentsLoading.value = true
+  try {
+    const all = await sellerPaymentsAll()
+    pendingPayments.value = all.filter((payment) => payment.status === 'SUCCESS')
+    clampPaymentPage()
   } finally {
-    loading.value = false
+    paymentsLoading.value = false
   }
 }
 
-function clearStatusFilter() {
-  const query = { ...route.query }
-  delete query.status
-  router.replace({ path: route.path, query })
-}
-
-function onPageChange({ page: nextPage, pageSize: nextSize }) {
-  page.value = nextPage
-  if (nextSize && nextSize !== pageSize.value) {
-    pageSize.value = nextSize
-    page.value = 1
+async function loadBills() {
+  billsLoading.value = true
+  try {
+    bills.value = await fetchPaged('/admin/bills')
+    clampBillPage()
+  } finally {
+    billsLoading.value = false
   }
-  load()
 }
 
-async function confirm(row) {
-  await confirmPayment(row.id)
-  ElMessage.success('已确认收款')
-  load()
+function clampPaymentPage() {
+  const pages = Math.max(1, Math.ceil(pendingPayments.value.length / paymentPageSize.value))
+  if (paymentPage.value > pages) paymentPage.value = pages
 }
+
+function clampBillPage() {
+  const pages = Math.max(1, Math.ceil(bills.value.length / billPageSize.value))
+  if (billPage.value > pages) billPage.value = pages
+}
+
+function onPaymentPageChange({ page: nextPage, pageSize: nextSize }) {
+  paymentPage.value = nextPage
+  if (nextSize && nextSize !== paymentPageSize.value) {
+    paymentPageSize.value = nextSize
+    paymentPage.value = 1
+  }
+}
+
+function onBillPageChange({ page: nextPage, pageSize: nextSize }) {
+  billPage.value = nextPage
+  if (nextSize && nextSize !== billPageSize.value) {
+    billPageSize.value = nextSize
+    billPage.value = 1
+  }
+}
+
+// ---------------- 确认 / 驳回待确认流水 ----------------
+const confirmingId = ref(null)
+
+async function confirmRow(row) {
+  if (confirmingId.value) return
+  confirmingId.value = row.id
+  try {
+    await confirmPayment(row.id)
+    pendingPayments.value = pendingPayments.value.filter((item) => item.id !== row.id)
+    clampPaymentPage()
+    ElMessage.success('已确认收款')
+    // 确认后账单已缴金额变化，后台刷新账单列表
+    loadBills().catch(() => {})
+  } catch {
+    // 拦截器已提示；409/40901/40902 已统一转为「操作太快了，请稍后再试」
+  } finally {
+    confirmingId.value = null
+  }
+}
+
+const rejectDialog = ref(false)
+const rejectTarget = ref(null)
+const rejectReason = ref('')
+const rejecting = ref(false)
 
 function openReject(row) {
-  current.value = row
-  reason.value = ''
-  dialog.value = true
+  rejectTarget.value = row
+  rejectReason.value = ''
+  rejectDialog.value = true
 }
 
 async function submitReject() {
-  if (!reason.value.trim()) {
+  if (!rejectReason.value.trim()) {
     ElMessage.warning('请填写驳回原因')
     return
   }
-  await rejectPayment(current.value.id, reason.value)
-  ElMessage.success('已驳回')
-  dialog.value = false
-  load()
+  if (rejecting.value || !rejectTarget.value) return
+  rejecting.value = true
+  try {
+    await rejectPayment(rejectTarget.value.id, rejectReason.value.trim())
+    const rejectedId = rejectTarget.value.id
+    pendingPayments.value = pendingPayments.value.filter((item) => item.id !== rejectedId)
+    clampPaymentPage()
+    ElMessage.success('已驳回')
+    rejectDialog.value = false
+  } catch {
+    // 拦截器已提示（含重复下单 409 的友好文案）
+  } finally {
+    rejecting.value = false
+  }
 }
 
-function rowActions(row) {
-  if (row.status !== 'SUCCESS') return []
-  return [
-    { key: 'confirm', label: '确认收款', icon: 'check', type: 'success', confirm: `确认已收到该笔 ${formatMoney(row.amountFen)} 的款项？确认后该账单会继续按已缴金额结算。` },
-    { key: 'reject', label: '驳回', icon: 'x', type: 'danger', confirm: DANGER_CONFIRM.rejectPayment(formatMoney(row.amountFen)) }
-  ]
+// ---------------- 一键出账 ----------------
+const genDialog = ref(false)
+const generating = ref(false)
+const feeItems = ref([])
+const genForm = reactive({ period: '' })
+const enabledFeeItems = computed(() => feeItems.value.filter((item) => item.enabled !== false))
+
+const resultDialog = ref(false)
+const result = reactive({
+  period: '',
+  success: 0,
+  skipped: 0,
+  failed: 0,
+  feeItemCount: 0
+})
+
+function currentMonth() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
-function onRowAction(key, row) {
-  if (key === 'confirm') confirm(row)
-  else if (key === 'reject') openReject(row)
+async function loadFeeItems() {
+  try {
+    feeItems.value = await request.get('/admin/fee-items')
+  } catch {
+    feeItems.value = []
+  }
+}
+
+async function openGenerate() {
+  genForm.period = currentMonth()
+  genDialog.value = true
+  await loadFeeItems()
+}
+
+async function doGenerate() {
+  if (!genForm.period) {
+    ElMessage.warning('请选择账期')
+    return
+  }
+  if (generating.value) return
+  generating.value = true
+  try {
+    if (!feeItems.value.length) await loadFeeItems()
+    const items = enabledFeeItems.value
+    if (!items.length) {
+      ElMessage.warning('暂无可出账的费用项')
+      return
+    }
+    let success = 0
+    let skipped = 0
+    let failed = 0
+    // 复用既有 /admin/bills/generate（单个费用项），按启用费用项逐个出账并汇总
+    for (const item of items) {
+      try {
+        const r = await request.post('/admin/bills/generate', {
+          period: genForm.period,
+          feeItemId: item.id
+        })
+        success += Number(r?.inserted || 0)
+        skipped += Number(r?.skipped || 0)
+      } catch {
+        failed += 1
+      }
+    }
+    result.period = genForm.period
+    result.success = success
+    result.skipped = skipped
+    result.failed = failed
+    result.feeItemCount = items.length
+    genDialog.value = false
+    resultDialog.value = true
+    await loadBills()
+    billPage.value = 1
+  } finally {
+    generating.value = false
+  }
+}
+
+function onTabChange() {
+  if (activeTab.value === 'payments') loadPayments()
+  else loadBills()
 }
 
 onMounted(async () => {
-  await load()
-  if (route.query.action === 'generate') openGenerate()
-})
-
-watch(
-  () => route.query.status,
-  () => {
-    page.value = 1
-    load()
+  await Promise.allSettled([loadUsers(), loadBills(), loadPayments()])
+  if (route.query.action === 'generate') {
+    activeTab.value = 'bills'
+    await openGenerate()
+  } else if (route.query.view === 'payments') {
+    activeTab.value = 'payments'
   }
-)
+})
 
 watch(
   () => route.query.action,
   (action) => {
-    if (action === 'generate') openGenerate()
+    if (action === 'generate') {
+      activeTab.value = 'bills'
+      openGenerate()
+    }
+  }
+)
+
+watch(
+  () => route.query.view,
+  (view) => {
+    if (view === 'payments') activeTab.value = 'payments'
   }
 )
 </script>
 
 <template>
-  <ListPage
-    :title="pageTitle"
-    :subtitle="pageSubtitle"
-    :columns="columns"
-    :data="list"
-    :loading="loading"
-    :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50] }"
-    :hide-on-single-page="true"
-    empty-text="暂无缴费流水"
-    empty-hint="可点击右上角「批量出账」生成账单后再查看；确认/驳回仅对成功流水开放"
-    :actions-width="100"
-    @page-change="onPageChange"
-  >
-    <template #header-actions>
-      <el-tag
-        v-if="statusFilter"
-        type="warning"
-        effect="plain"
-        closable
-        style="margin-right: 8px"
-        @close="clearStatusFilter"
-      >仅看：{{ statusLabel('PAYMENT', statusFilter) }}</el-tag>
-      <el-button type="primary" @click="openGenerate">批量出账</el-button>
-    </template>
-    <template #channel="{ row }"><span :title="row.channel">{{ label(PAYMENT_CHANNEL, row.channel) }}</span></template>
-    <template #status="{ row }">
-      <StatusBadge module="PAYMENT" :status="row.status" size="sm" />
-    </template>
-    <template #row-actions="{ row }">
-      <ListActions v-if="rowActions(row).length" :row="row" :actions="rowActions(row)" @action="onRowAction" />
-      <span v-else class="muted">—</span>
-    </template>
-  </ListPage>
+  <div class="page">
+    <div class="page-head">
+      <h2 class="page-title">{{ pageTitle }}</h2>
+      <p class="page-subtitle">{{ pageSubtitle }}</p>
+    </div>
 
-  <ResponsiveSheet v-model="genDialog" title="批量出账" width="420px" drawer-size="66%">
-    <el-form label-width="90px">
-      <el-form-item label="账期">
-        <el-input v-model="genForm.period" placeholder="YYYY-MM" />
-      </el-form-item>
-      <el-form-item label="费用项">
-        <el-select v-model="genForm.feeItemId" placeholder="选择费用项" style="width: 100%">
-          <el-option v-for="f in feeItems" :key="f.id" :label="`${f.name}（¥${(f.unit_price_fen / 100).toFixed(2)}）`" :value="f.id" />
-        </el-select>
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="genDialog = false">取消</el-button>
-      <el-button type="primary" @click="doGenerate">生成账单</el-button>
-    </template>
-  </ResponsiveSheet>
+    <el-tabs v-model="activeTab" class="bill-tabs" @tab-change="onTabChange">
+      <el-tab-pane label="待确认流水" name="payments" />
+      <el-tab-pane label="账单列表" name="bills" />
+    </el-tabs>
 
-  <ResponsiveSheet v-model="dialog" title="驳回缴费" width="420px" drawer-size="62%">
-    <el-input v-model="reason" type="textarea" :rows="3" placeholder="请输入驳回理由" />
-    <template #footer>
-      <el-button @click="dialog = false">取消</el-button>
-      <el-button type="primary" @click="submitReject">确定</el-button>
+    <template v-if="activeTab === 'payments'">
+      <ResponsiveTable
+        :columns="paymentColumns"
+        :data="pagedPayments"
+        :loading="paymentsLoading"
+        row-key="id"
+        :pagination="{ page: paymentPage, pageSize: paymentPageSize, total: pendingPayments.length, pageSizes: [10, 20, 50] }"
+        :hide-on-single-page="true"
+        empty-text="暂无待确认流水"
+        empty-hint="住户缴费后，待确认的支付流水会出现在这里"
+        :actions-width="100"
+        @page-change="onPaymentPageChange"
+      >
+        <template #owner="{ row }">{{ payerName(row) }}</template>
+        <template #room="{ row }">{{ paymentRoom(row) }}</template>
+        <template #channel="{ row }">{{ label(PAYMENT_CHANNEL, row.channel) }}</template>
+        <template #actions="{ row }">
+          <div class="row-actions">
+            <el-button
+              link
+              type="success"
+              :loading="confirmingId === row.id"
+              @click="confirmRow(row)"
+            >确认</el-button>
+            <el-button link type="danger" @click="openReject(row)">驳回</el-button>
+          </div>
+        </template>
+      </ResponsiveTable>
     </template>
-  </ResponsiveSheet>
+
+    <template v-else>
+      <div class="bill-toolbar">
+        <span class="bill-count">共 {{ bills.length }} 张账单</span>
+        <el-button type="primary" @click="openGenerate">一键出账</el-button>
+      </div>
+      <ResponsiveTable
+        :columns="billColumns"
+        :data="pagedBills"
+        :loading="billsLoading"
+        row-key="id"
+        :pagination="{ page: billPage, pageSize: billPageSize, total: bills.length, pageSizes: [10, 20, 50] }"
+        :hide-on-single-page="true"
+        empty-text="暂无账单"
+        empty-hint="可点击「一键出账」为当前账期生成账单"
+        @page-change="onBillPageChange"
+      >
+        <template #billRoom="{ row }">{{ billRoom(row) }}</template>
+        <template #billFee="{ row }">{{ billFee(row) }}</template>
+        <template #billStatus="{ row }">
+          <StatusBadge module="BILL" :status="row.status" size="sm" />
+        </template>
+      </ResponsiveTable>
+    </template>
+
+    <!-- 一键出账：选账期 → 确认 -->
+    <ResponsiveSheet v-model="genDialog" title="一键出账" width="420px" drawer-size="56%">
+      <el-form label-position="top">
+        <el-form-item label="账期" required>
+          <ResponsiveDatePicker
+            v-model="genForm.period"
+            type="month"
+            value-format="YYYY-MM"
+            placeholder="选择账期"
+          />
+        </el-form-item>
+      </el-form>
+      <p class="dialog-hint">将为该账期下的 {{ enabledFeeItems.length }} 个启用费用项生成账单。</p>
+      <template #footer>
+        <el-button @click="genDialog = false">取消</el-button>
+        <el-button type="primary" :loading="generating" @click="doGenerate">确认出账</el-button>
+      </template>
+    </ResponsiveSheet>
+
+    <!-- 出账结果汇总 -->
+    <ResponsiveSheet v-model="resultDialog" title="出账结果" width="420px" drawer-size="56%">
+      <p class="result-period">账期 {{ result.period }}</p>
+      <div class="result-stats">
+        <div class="result-stat result-stat--success">
+          <span>成功</span>
+          <strong>{{ result.success }}</strong>
+        </div>
+        <div class="result-stat result-stat--skipped">
+          <span>跳过</span>
+          <strong>{{ result.skipped }}</strong>
+        </div>
+        <div class="result-stat result-stat--failed">
+          <span>失败</span>
+          <strong>{{ result.failed }}</strong>
+        </div>
+      </div>
+      <p class="result-hint">
+        共处理 {{ result.feeItemCount }} 个费用项；成功/跳过为账单张数，失败为出账失败的费用项数。
+      </p>
+      <template #footer>
+        <el-button type="primary" @click="resultDialog = false">知道了</el-button>
+      </template>
+    </ResponsiveSheet>
+
+    <!-- 驳回弹窗：原因必填 -->
+    <ResponsiveSheet v-model="rejectDialog" title="驳回缴费" width="420px" drawer-size="60%">
+      <div v-if="rejectTarget" class="dialog-target">
+        流水 #{{ rejectTarget.id }} · {{ paymentRoom(rejectTarget) }} · {{ formatMoney(rejectTarget.amountFen) }}
+      </div>
+      <el-form label-position="top">
+        <el-form-item label="驳回原因" required>
+          <el-input
+            v-model="rejectReason"
+            type="textarea"
+            :rows="3"
+            maxlength="200"
+            show-word-limit
+            placeholder="请填写驳回原因"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="rejectDialog = false">取消</el-button>
+        <el-button type="danger" :loading="rejecting" @click="submitReject">确认驳回</el-button>
+      </template>
+    </ResponsiveSheet>
+  </div>
 </template>
 
 <style scoped>
-.muted { color: var(--pms-color-text-placeholder); }
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pms-spacing-16);
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.bill-tabs {
+  margin-bottom: calc(-1 * var(--pms-spacing-8));
+}
+.bill-tabs :deep(.el-tabs__header) {
+  margin-bottom: var(--pms-spacing-8);
+}
+.bill-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pms-spacing-12);
+  flex-wrap: wrap;
+}
+.bill-count {
+  color: var(--pms-color-text-muted);
+  font-size: var(--pms-font-size-12);
+}
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pms-spacing-4);
+  flex-wrap: wrap;
+}
+.row-actions :deep(.el-button) {
+  padding: 0;
+  height: auto;
+}
+.dialog-target {
+  margin-bottom: var(--pms-spacing-12);
+  padding: var(--pms-spacing-8) var(--pms-spacing-12);
+  border-radius: var(--pms-radius-md);
+  background: var(--pms-color-surface-muted);
+  color: var(--pms-color-text-secondary);
+  font-size: var(--pms-font-size-12);
+  line-height: 1.5;
+  word-break: break-word;
+}
+.dialog-hint,
+.result-hint {
+  margin: var(--pms-spacing-8) 0 0;
+  color: var(--pms-color-text-muted);
+  font-size: var(--pms-font-size-12);
+  line-height: 1.6;
+}
+.result-period {
+  margin: 0 0 var(--pms-spacing-12);
+  color: var(--pms-color-text-secondary);
+  font-size: var(--pms-font-size-14);
+}
+.result-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pms-spacing-12);
+}
+.result-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pms-spacing-4);
+  padding: var(--pms-spacing-12);
+  border-radius: var(--pms-radius-md);
+  background: var(--pms-color-surface-muted);
+  color: var(--pms-color-text-secondary);
+  font-size: var(--pms-font-size-12);
+}
+.result-stat strong {
+  color: var(--pms-color-text);
+  font-size: var(--pms-font-size-24);
+  font-weight: var(--pms-font-weight-bold);
+  line-height: 1.1;
+}
+.result-stat--success strong { color: var(--pms-color-success); }
+.result-stat--skipped strong { color: var(--pms-color-warning); }
+.result-stat--failed strong { color: var(--pms-color-danger); }
+
+@media (max-width: 767.98px) {
+  .page { max-width: none; }
+}
 </style>
