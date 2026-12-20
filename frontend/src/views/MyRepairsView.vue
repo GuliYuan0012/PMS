@@ -1,36 +1,94 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { listRepairOrders, reviewableOrders, reviewedOrders, cancelRepairOrder, createReview } from '@/api/repair'
-import { orderDisplayStatus } from '@/config/statusMap'
-import { ORDER_CATEGORY, label } from '@/utils/labels'
+import { orderDisplayStatus, orderStatusGroup } from '@/config/statusMap'
+import { repairTypeOf } from '@/config/repairTypes'
+import { formatDateTime } from '@/utils/format'
 import { useSubmitGuard } from '@/composables/useSubmitGuard'
-import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import AppIcon from '@/components/AppIcon.vue'
 
 const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
 const list = ref([])
+const statusTab = ref('all')
 
-const reviewDialog = ref(false)
-const reviewTarget = ref(null)
-const reviewForm = reactive({ rating: 5, content: '' })
-
-const columns = [
-  { prop: 'category', label: '类别', width: 100, priority: 'high', slot: 'category' },
-  { prop: 'description', label: '描述', minWidth: 180, priority: 'high' },
-  { prop: 'status', label: '状态', width: 110, priority: 'high', slot: 'status' },
-  { prop: 'sellerLevel', label: '卖家等级', width: 100, priority: 'medium', slot: 'level' },
-  { prop: 'createdAt', label: '提交时间', width: 170, priority: 'medium' }
+const STATUS_TABS = [
+  { name: 'all', label: '全部' },
+  { name: 'processing', label: '处理中' },
+  { name: 'completed', label: '已完成' }
 ]
+
+const pageTitle = computed(() => (route.path === '/orders' ? '工单列表' : '我的报修'))
+const pageSubtitle = computed(() => (route.path === '/orders' ? '查看报修处理进度' : '提交报修并跟踪处理进度'))
+
+const filteredList = computed(() => {
+  if (statusTab.value === 'all') return list.value
+  return list.value.filter((row) => orderStatusGroup(row) === statusTab.value)
+})
+
+const emptyText = computed(() => {
+  if (statusTab.value === 'processing') return '当前没有处理中的报修'
+  if (statusTab.value === 'completed') return '还没有已完成的报修'
+  return '还没有报修记录'
+})
+
+// 进度弹层
+const progressDialog = ref(false)
+const progressOrder = ref(null)
+const canceling = ref(false)
+const PROGRESS_STEPS = ['已提交', '已派单', '维修中', '已完成']
+
+function isProcessing(row) {
+  return orderStatusGroup(row) === 'processing'
+}
+
+function canReview(row) {
+  return row?.status === 'COMPLETED' && !row.reviewed
+}
+
+function openProgress(row) {
+  progressOrder.value = row
+  progressDialog.value = true
+}
+
+function progressStep(order) {
+  const status = order?.status
+  if (status === 'PENDING') return 0
+  if (status === 'ASSIGNED') return 1
+  if (status === 'COMPLETED' || status === 'CLOSED') return 3
+  return 2
+}
+
+const progressCurrentStep = computed(() => progressStep(progressOrder.value))
+
+function stepClass(index) {
+  if (index < progressCurrentStep.value) return 'is-done'
+  if (index === progressCurrentStep.value) return 'is-current'
+  return ''
+}
+
+const progressHint = computed(() => {
+  const status = progressOrder.value?.status
+  if (status === 'PENDING') return '已收到你的报修，等待物业派单'
+  if (status === 'ASSIGNED') return '物业已安排维修人员，请保持电话畅通'
+  if (status === 'ACCEPTED') return '维修人员已接单，即将上门'
+  if (status === 'IN_PROGRESS') return '维修人员正在处理'
+  if (status === 'WAITING_PARTS') return '正在等待维修配件'
+  if (status === 'NO_ACCESS') return '暂时无法入户，物业会再联系你'
+  if (status === 'PENDING_ACCEPT') return '维修已完成，等待你验收'
+  if (status === 'COMPLETED' || status === 'CLOSED') return '本次报修已处理完成'
+  return ''
+})
 
 async function load() {
   loading.value = true
   try {
-    const data = await listRepairOrders({ page: 1, pageSize: 50, sort: 'latest' })
+    const data = await listRepairOrders({ page: 1, pageSize: 50 })
     let reviewables = []
     let reviewed = []
     try {
@@ -46,7 +104,7 @@ async function load() {
     const activeList = data.list || []
     const activeIds = new Set(activeList.map((o) => o.id))
     const reviewableIds = new Set((reviewables || []).map((o) => o.id))
-    // 在办工单 + 已完成待评价 + 已完成已评价（后端 reviewed 列表）合并展示，状态由集中映射派生「已评价」
+    // 在办工单 + 已完成待评价 + 已完成已评价合并展示；状态文案统一走住户端映射
     list.value = [
       ...activeList,
       ...(reviewables || []).filter((o) => !activeIds.has(o.id)),
@@ -62,6 +120,16 @@ async function load() {
 function goCreate() {
   router.push('/my/repairs/new')
 }
+
+function cardTime(row) {
+  const text = formatDateTime(row?.createdAt)
+  return text === '—' ? text : text.slice(0, 16)
+}
+
+// 评价
+const reviewDialog = ref(false)
+const reviewTarget = ref(null)
+const reviewForm = reactive({ rating: 5, content: '' })
 
 function openReview(row) {
   reviewTarget.value = row
@@ -89,15 +157,28 @@ function submitReview() {
   return runReview()
 }
 
-async function cancel(row) {
+function reviewFromProgress() {
+  const target = progressOrder.value
+  progressDialog.value = false
+  if (target) openReview(target)
+}
+
+async function cancelFromProgress() {
+  if (!progressOrder.value) return
   try {
     await ElMessageBox.confirm('确认撤销这条报修？', '撤销确认')
   } catch {
     return
   }
-  await cancelRepairOrder(row.id)
-  ElMessage.success('已撤销')
-  load()
+  canceling.value = true
+  try {
+    await cancelRepairOrder(progressOrder.value.id)
+    ElMessage.success('已撤销')
+    progressDialog.value = false
+    await load()
+  } finally {
+    canceling.value = false
+  }
 }
 
 onMounted(async () => {
@@ -108,37 +189,112 @@ onMounted(async () => {
 
 <template>
   <div class="page">
-    <div class="page-head">
-      <h2 class="page-title">我的报修</h2>
-      <p class="page-subtitle">提交报修并跟踪处理进度</p>
-    </div>
-    <div class="toolbar">
+    <div class="page-head page-head--row">
+      <div>
+        <h2 class="page-title">{{ pageTitle }}</h2>
+        <p class="page-subtitle">{{ pageSubtitle }}</p>
+      </div>
       <el-button type="primary" @click="goCreate">新建报修</el-button>
-      <el-button @click="load">刷新</el-button>
     </div>
 
-    <ResponsiveTable
-      :columns="columns"
-      :data="list"
-      :loading="loading"
-      row-key="id"
-      empty-text="暂无报修"
-      :actions-width="130"
-    >
-      <template #category="{ row }">{{ label(ORDER_CATEGORY, row.category) }}</template>
-      <template #status="{ row }">
-        <StatusBadge module="REPAIR_ORDER" :status="orderDisplayStatus(row)" size="sm" />
+    <el-tabs v-model="statusTab" class="status-tabs">
+      <el-tab-pane
+        v-for="tab in STATUS_TABS"
+        :key="tab.name"
+        :label="tab.label"
+        :name="tab.name"
+      />
+    </el-tabs>
+
+    <div v-loading="loading" class="repair-list-wrap">
+      <div v-if="!loading && !filteredList.length" class="repair-empty">
+        <el-empty :description="emptyText" :image-size="76">
+          <el-button v-if="statusTab === 'all'" type="primary" @click="goCreate">我要报修</el-button>
+        </el-empty>
+      </div>
+      <div v-else class="repair-grid">
+        <article v-for="row in filteredList" :key="row.id" class="repair-card">
+          <div class="repair-card__top">
+            <span
+              class="repair-card__icon"
+              :title="repairTypeOf(row.category).label"
+              :aria-label="repairTypeOf(row.category).label"
+            >
+              <AppIcon :name="repairTypeOf(row.category).icon" :size="24" />
+            </span>
+            <div class="repair-card__main">
+              <p class="repair-card__desc">{{ row.description }}</p>
+              <div class="repair-card__meta">
+                <StatusBadge
+                  module="REPAIR_ORDER"
+                  :status="orderDisplayStatus(row)"
+                  audience="resident"
+                  size="sm"
+                />
+                <time class="repair-card__time">{{ cardTime(row) }}</time>
+              </div>
+            </div>
+          </div>
+          <div v-if="isProcessing(row) || canReview(row)" class="repair-card__actions">
+            <el-button v-if="isProcessing(row)" type="primary" link @click="openProgress(row)">
+              查看进度<AppIcon name="chevron-right" :size="14" />
+            </el-button>
+            <el-button v-if="canReview(row)" type="primary" link @click="openReview(row)">去评价</el-button>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <!-- 进度：手机底部抽屉 / PC 居中弹窗 -->
+    <ResponsiveSheet v-model="progressDialog" title="报修进度" width="460px" drawer-size="72%">
+      <template v-if="progressOrder">
+        <div class="progress-summary">
+          <span class="progress-summary__icon" aria-hidden="true">
+            <AppIcon :name="repairTypeOf(progressOrder.category).icon" :size="22" />
+          </span>
+          <div class="progress-summary__main">
+            <p class="progress-summary__desc">{{ progressOrder.description }}</p>
+            <div class="progress-summary__meta">
+              <StatusBadge
+                module="REPAIR_ORDER"
+                :status="orderDisplayStatus(progressOrder)"
+                audience="resident"
+                size="sm"
+              />
+              <span class="repair-card__time">{{ cardTime(progressOrder) }}</span>
+            </div>
+          </div>
+        </div>
+
+        <ol class="progress-steps" aria-label="报修处理进度">
+          <li
+            v-for="(step, index) in PROGRESS_STEPS"
+            :key="step"
+            class="progress-step"
+            :class="stepClass(index)"
+          >
+            <span class="progress-step__dot" aria-hidden="true" />
+            <span class="progress-step__label">{{ step }}</span>
+          </li>
+        </ol>
+        <p class="progress-hint">{{ progressHint }}</p>
       </template>
-      <template #level="{ row }">
-        <el-tag v-if="row.sellerLevel" effect="dark" round size="small">{{ row.sellerLevel }}</el-tag>
-        <span v-else class="muted">—</span>
+      <template #footer>
+        <el-button
+          v-if="progressOrder?.status === 'PENDING'"
+          type="danger"
+          plain
+          :loading="canceling"
+          @click="cancelFromProgress"
+        >撤销报修</el-button>
+        <el-button
+          v-if="canReview(progressOrder)"
+          type="primary"
+          @click="reviewFromProgress"
+        >去评价</el-button>
+        <el-button @click="progressDialog = false">关闭</el-button>
       </template>
-      <template #actions="{ row }">
-        <el-button v-if="row.status === 'PENDING'" type="danger" link @click="cancel(row)">撤销</el-button>
-        <el-button v-if="row.status === 'COMPLETED' && !row.reviewed" type="primary" link @click="openReview(row)">评价</el-button>
-        <span v-if="row.status !== 'PENDING' && !(row.status === 'COMPLETED' && !row.reviewed)" class="muted">—</span>
-      </template>
-    </ResponsiveTable>
+    </ResponsiveSheet>
 
     <!-- 评价：手机底部抽屉 / PC 居中弹窗 -->
     <ResponsiveSheet v-model="reviewDialog" title="评价工单" width="480px" drawer-size="78%">
@@ -174,8 +330,206 @@ onMounted(async () => {
   max-width: 980px;
   margin: 0 auto;
 }
-.toolbar { display: flex; justify-content: space-between; gap: var(--pms-spacing-8); }
-.muted { color: var(--pms-color-text-placeholder); }
+.page-head--row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--pms-spacing-12);
+}
+.status-tabs {
+  margin-bottom: calc(-1 * var(--pms-spacing-8));
+}
+.status-tabs :deep(.el-tabs__header) {
+  margin-bottom: var(--pms-spacing-8);
+}
+.repair-list-wrap {
+  min-height: 160px;
+}
+.repair-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--pms-spacing-12);
+}
+.repair-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pms-spacing-8);
+  padding: var(--pms-spacing-16);
+  border: 1px solid var(--pms-color-border);
+  border-radius: var(--pms-radius-lg);
+  background: var(--pms-color-surface);
+  box-shadow: var(--pms-shadow-sm);
+}
+.repair-card__top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pms-spacing-12);
+  min-width: 0;
+}
+.repair-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: var(--pms-color-primary);
+  background: var(--pms-color-primary-soft);
+}
+.repair-card__main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--pms-spacing-8);
+}
+.repair-card__desc {
+  margin: 0;
+  color: var(--pms-color-text);
+  font-size: var(--pms-font-size-14);
+  line-height: 1.5;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.repair-card__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pms-spacing-8);
+  flex-wrap: wrap;
+}
+.repair-card__time {
+  color: var(--pms-color-text-muted);
+  font-size: var(--pms-font-size-12);
+  white-space: nowrap;
+}
+.repair-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--pms-spacing-8);
+  min-height: 24px;
+}
+.repair-card__actions :deep(.el-button) {
+  padding: 0;
+  height: auto;
+}
+.repair-empty {
+  padding: var(--pms-spacing-16) 0;
+}
+.progress-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pms-spacing-12);
+  padding: var(--pms-spacing-12);
+  border-radius: var(--pms-radius-md);
+  background: var(--pms-color-surface-muted);
+}
+.progress-summary__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: var(--pms-color-primary);
+  background: var(--pms-color-primary-soft);
+}
+.progress-summary__main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pms-spacing-8);
+}
+.progress-summary__desc {
+  margin: 0;
+  color: var(--pms-color-text);
+  font-size: var(--pms-font-size-14);
+  line-height: 1.5;
+  word-break: break-word;
+}
+.progress-summary__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pms-spacing-8);
+  flex-wrap: wrap;
+}
+.progress-steps {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pms-spacing-4);
+  margin: var(--pms-spacing-24) 0 var(--pms-spacing-12);
+  padding: 0;
+  list-style: none;
+}
+.progress-step {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pms-spacing-8);
+  color: var(--pms-color-text-muted);
+  font-size: var(--pms-font-size-12);
+  text-align: center;
+}
+.progress-step::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: -50%;
+  width: 100%;
+  height: 2px;
+  background: var(--pms-color-border);
+}
+.progress-step:first-child::before {
+  display: none;
+}
+.progress-step__dot {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--pms-color-border);
+  border-radius: 50%;
+  background: var(--pms-color-surface);
+}
+.progress-step.is-done,
+.progress-step.is-current {
+  color: var(--pms-color-text-secondary);
+}
+.progress-step.is-done::before,
+.progress-step.is-current::before {
+  background: var(--pms-color-primary);
+}
+.progress-step.is-done .progress-step__dot {
+  border-color: var(--pms-color-primary);
+  background: var(--pms-color-primary);
+}
+.progress-step.is-current .progress-step__dot {
+  border-color: var(--pms-color-primary);
+  box-shadow: 0 0 0 3px var(--pms-color-primary-soft);
+}
+.progress-step.is-current {
+  color: var(--pms-color-primary);
+  font-weight: var(--pms-font-weight-medium);
+}
+.progress-hint {
+  margin: 0;
+  padding: var(--pms-spacing-8) var(--pms-spacing-12);
+  border-radius: var(--pms-radius-md);
+  background: var(--pms-color-primary-soft);
+  color: var(--pms-color-text-secondary);
+  font-size: var(--pms-font-size-14);
+  line-height: 1.5;
+}
 .full-form :deep(.el-form-item) { margin-bottom: var(--pms-spacing-16); }
 .full-form :deep(.el-form-item__label) {
   font-size: var(--pms-font-size-14);
@@ -189,6 +543,7 @@ onMounted(async () => {
 
 @media (max-width: 767.98px) {
   .page { max-width: none; }
-  .toolbar :deep(.el-button) { flex: 1; }
+  .page-head--row :deep(.el-button) { flex: 0 0 auto; }
+  .repair-grid { grid-template-columns: 1fr; gap: var(--pms-spacing-12); }
 }
 </style>

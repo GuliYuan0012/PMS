@@ -276,6 +276,13 @@ export function isBillUnpaid(status) {
   return BILL_UNPAID_CODES.has(String(status || '').toUpperCase())
 }
 
+const REPAIR_TERMINAL_CODES = new Set(['COMPLETED', 'CLOSED', 'CANCELED', 'MERGED', 'REVIEWED'])
+
+/** 住户报修列表状态 tab 分组：processing（处理中）/ completed（已完成）。 */
+export function orderStatusGroup(order) {
+  return REPAIR_TERMINAL_CODES.has(orderDisplayStatus(order)) ? 'completed' : 'processing'
+}
+
 export function orderDisplayStatus(order) {
   if (!order) return ''
   const reviewed = order.reviewed === true || order._reviewed === true

@@ -1,20 +1,13 @@
 <script setup>
 import AppIcon from '@/components/AppIcon.vue'
-import { ORDER_CATEGORY } from '@/utils/labels'
+import { REPAIR_TYPES, REPAIR_TYPE_MAP } from '@/config/repairTypes'
 
 defineProps({
   modelValue: { type: String, default: '' }
 })
 const emit = defineEmits(['update:modelValue'])
 
-const TYPES = [
-  { value: 'WATER', icon: 'droplet', hint: '水管 / 漏水' },
-  { value: 'ELECTRIC', icon: 'bolt', hint: '电路 / 灯具' },
-  { value: 'ELEVATOR', icon: 'elevator', hint: '电梯故障' },
-  { value: 'DOOR', icon: 'door', hint: '门窗损坏' },
-  { value: 'PUBLIC', icon: 'building', hint: '公共区域' },
-  { value: 'OTHER', icon: 'dots', hint: '其他问题' }
-]
+const TYPES = REPAIR_TYPES
 
 function select(value) {
   emit('update:modelValue', value)
@@ -36,7 +29,7 @@ function select(value) {
       <span class="type-option__icon" aria-hidden="true">
         <AppIcon :name="type.icon" :size="30" />
       </span>
-      <span class="type-option__label">{{ ORDER_CATEGORY[type.value] }}</span>
+      <span class="type-option__label">{{ REPAIR_TYPE_MAP[type.value]?.label }}</span>
       <span class="type-option__hint">{{ type.hint }}</span>
     </button>
   </div>
