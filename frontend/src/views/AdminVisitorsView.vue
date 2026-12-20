@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { adminVisitors, approveVisitor, rejectVisitor } from '@/api/visitor'
 import { formatDateTime } from '@/utils/format'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -192,6 +193,14 @@ onMounted(load)
       <div v-if="rejectTarget" class="dialog-target">
         {{ rejectTarget.visitor_name }} · {{ houseText(rejectTarget) }} · {{ formatDateTime(rejectTarget.visit_at) }}
       </div>
+      <el-alert
+        v-if="rejectTarget"
+        type="warning"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 12px"
+        :title="DANGER_CONFIRM.rejectVisitor(rejectTarget.visitor_name)"
+      />
       <el-form label-position="top">
         <el-form-item label="拒绝原因" required>
           <el-input

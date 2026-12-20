@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { adminOrderList, approveOrder, rejectOrder } from '@/api/admin'
 import { ORDER_CATEGORY, ORDER_URGENCY, label } from '@/utils/labels'
 import { formatDateTime, formatMoney } from '@/utils/format'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import { useAuthStore } from '@/stores/auth'
 import request from '@/api/request'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
@@ -513,6 +514,13 @@ onMounted(async () => {
     <!-- 驳回弹窗：理由必填 -->
     <ResponsiveSheet v-model="rejectDialog" :title="rejectTitle" width="440px" drawer-size="66%">
       <div v-if="rejectTargetLabel" class="dialog-target">{{ rejectTargetLabel }}</div>
+      <el-alert
+        type="warning"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 12px"
+        :title="rejectBatchMode ? DANGER_CONFIRM.batchRejectOrders(rejectTargets.length) : DANGER_CONFIRM.rejectOrder(rejectTargets[0]?.id)"
+      />
       <div v-if="rejecting" class="batch-progress">
         <div class="batch-progress__label">批量驳回进度 {{ rejectProgress.done }} / {{ rejectProgress.total }}</div>
         <el-progress :percentage="rejectProgress.total ? Math.round((rejectProgress.done / rejectProgress.total) * 100) : 0" :show-text="false" :stroke-width="6" />

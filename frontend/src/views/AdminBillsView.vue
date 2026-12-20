@@ -6,6 +6,7 @@ import { sellerPaymentsAll, confirmPayment, rejectPayment } from '@/api/admin'
 import request from '@/api/request'
 import { PAYMENT_CHANNEL, label } from '@/utils/labels'
 import { formatDateTime, formatMoney } from '@/utils/format'
+import { DANGER_CONFIRM } from '@/config/confirmMessages'
 import { useAuthStore } from '@/stores/auth'
 import ResponsiveTable from '@/components/ResponsiveTable.vue'
 import ResponsiveSheet from '@/components/ResponsiveSheet.vue'
@@ -444,6 +445,14 @@ watch(
       <div v-if="rejectTarget" class="dialog-target">
         流水 #{{ rejectTarget.id }} · {{ paymentRoom(rejectTarget) }} · {{ formatMoney(rejectTarget.amountFen) }}
       </div>
+      <el-alert
+        v-if="rejectTarget"
+        type="warning"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 12px"
+        :title="DANGER_CONFIRM.rejectPayment(formatMoney(rejectTarget.amountFen))"
+      />
       <el-form label-position="top">
         <el-form-item label="驳回原因" required>
           <el-input
