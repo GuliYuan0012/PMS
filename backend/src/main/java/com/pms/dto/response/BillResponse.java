@@ -9,6 +9,7 @@ public record BillResponse(
         Long id,
         Long houseId,
         Long feeItemId,
+        String feeName,
         String period,
         Long amountFen,
         Long paidFen,
@@ -17,7 +18,11 @@ public record BillResponse(
         LocalDateTime createdAt
 ) {
     public static BillResponse of(Bill b) {
-        return new BillResponse(b.getId(), b.getHouseId(), b.getFeeItemId(), b.getPeriod(),
+        return of(b, null);
+    }
+
+    public static BillResponse of(Bill b, String feeName) {
+        return new BillResponse(b.getId(), b.getHouseId(), b.getFeeItemId(), feeName, b.getPeriod(),
                 b.getAmountFen(), b.getPaidFen(), b.getDueDate(), b.getStatus(), b.getCreatedAt());
     }
 

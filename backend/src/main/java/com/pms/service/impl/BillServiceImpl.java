@@ -8,7 +8,10 @@ import com.pms.repository.BillRepository;
 import com.pms.repository.ResidentRepository;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.BillService;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,13 +25,16 @@ public class BillServiceImpl implements BillService {
     private final BillRepository billRepository;
     private final ResidentRepository residentRepository;
     private final OwnershipChecker ownershipChecker;
+    private final JdbcTemplate jdbc;
 
     public BillServiceImpl(BillRepository billRepository,
                            ResidentRepository residentRepository,
-                           OwnershipChecker ownershipChecker) {
+                           OwnershipChecker ownershipChecker,
+                           JdbcTemplate jdbc) {
         this.billRepository = billRepository;
         this.residentRepository = residentRepository;
         this.ownershipChecker = ownershipChecker;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -40,9 +46,13 @@ public class BillServiceImpl implements BillService {
         if (houseIds.isEmpty()) {
             return List.of();
         }
+        Map<Long, String> feeNames = new HashMap<>();
+        jdbc.query("select id, name from fee_item", rs -> {
+            feeNames.put(rs.getLong("id"), rs.getString("name"));
+        });
         return billRepository.findByHouseIdInOrderByPeriodDesc(houseIds).stream()
                 .filter(b -> status == null || status.isBlank() || status.equals(b.getStatus()))
-                .map(BillResponse::of)
+                .map(b -> BillResponse.of(b, feeNames.get(b.getFeeItemId())))
                 .toList();
     }
 
@@ -58,7 +68,9 @@ public class BillServiceImpl implements BillService {
                 throw new BizException(ErrorCode.FORBIDDEN, "无权查看该账单");
             }
         }
-        return BillResponse.of(bill);
+        List<String> names = jdbc.query("select name from fee_item where id = ?",
+                (rs, rowNum) -> rs.getString(1), bill.getFeeItemId());
+        return BillResponse.of(bill, names.isEmpty() ? null : names.get(0));
     }
 
     private boolean hasAuthority(String code) {
