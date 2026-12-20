@@ -186,7 +186,12 @@ class VisitorApiTest {
 
         mockMvc.perform(get("/api/visitors/my").header("Authorization", ownerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.total").value(1));
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].visitor_phone").value("138****8006"));
+
+        mockMvc.perform(get("/api/admin/visitors").param("keyword", "13800138006").header("Authorization", staffToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.list[0].visitor_phone").value("138****8006"));
 
         mockMvc.perform(get("/api/admin/visitors").header("Authorization", ownerToken))
                 .andExpect(status().isForbidden())

@@ -5,6 +5,7 @@ import com.pms.audit.Audit;
 import com.pms.common.ApiResponse;
 import com.pms.common.BizException;
 import com.pms.common.ErrorCode;
+import com.pms.common.SensitiveMasker;
 import com.pms.security.OwnershipChecker;
 import com.pms.service.AuditLogService;
 import com.pms.sms.SmsDispatchService;
@@ -97,6 +98,7 @@ public class SmsAdminController {
         List<Map<String, Object>> all = jdbc.queryForList(sql.toString(), args.toArray());
         int from = Math.min((p - 1) * size, all.size());
         int to = Math.min(from + size, all.size());
+        SensitiveMasker.maskRows(all, "phone");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("list", all.subList(from, to));
         out.put("total", all.size());

@@ -1,6 +1,7 @@
 package com.pms.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -8,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.pms.security.JwtTokenProvider;
+import java.nio.charset.StandardCharsets;
+import org.springframework.mock.web.MockMultipartFile;
 import com.pms.security.UserPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -91,6 +94,20 @@ class PropertyStructureIntegrationTest {
     private String roomJson(long unitId, String roomNo, String roomType, String roomStatus) {
         return "{\"unitId\":" + unitId + ",\"roomNo\":\"" + roomNo + "\",\"area\":88.5,"
                 + "\"layout\":\"2室1厅\",\"roomType\":\"" + roomType + "\",\"status\":\"" + roomStatus + "\"}";
+    }
+
+    @Test
+    @DisplayName("导入：伪造 .xlsx 被魔数校验拒绝（42201）")
+    void importRejectsFakeExcel() throws Exception {
+        long buildingId = createBuilding(staffToken, PROJECT, "导入校验栋");
+        long unitId = createUnit(staffToken, buildingId, "2单元");
+        MockMultipartFile fake = new MockMultipartFile("file", "fake.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "not-an-excel".getBytes(StandardCharsets.UTF_8));
+        mockMvc.perform(multipart("/api/admin/properties/rooms/import").file(fake)
+                        .param("unitId", String.valueOf(unitId)).header("Authorization", staffToken))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201));
     }
 
     @Test

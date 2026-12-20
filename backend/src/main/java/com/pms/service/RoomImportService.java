@@ -82,6 +82,10 @@ public class RoomImportService {
         if (!name.endsWith(".xlsx") && !name.endsWith(".xls")) {
             throw new BizException(ErrorCode.PARAM_INVALID, "只支持 .xlsx / .xls 文件");
         }
+        String ext = name.substring(name.lastIndexOf('.') + 1);
+        if (!magicMatches(ext, readHead(file))) {
+            throw new BizException(ErrorCode.BUSINESS_RULE, "文件内容与扩展名不符");
+        }
         Integer unitExists = jdbc.queryForObject("select count(*) from unit where id = ?", Integer.class, unitId);
         if (unitExists == null || unitExists == 0) {
             throw new BizException(ErrorCode.NOT_FOUND, "单元不存在");
@@ -186,5 +190,32 @@ public class RoomImportService {
             case "已售未入住", "SOLD_UNOCCUPIED" -> "SOLD_UNOCCUPIED";
             default -> throw new BizException(ErrorCode.PARAM_INVALID, "状态只能是 空置/已入住/已售未入住：" + text);
         };
+    }
+
+    private byte[] readHead(MultipartFile file) {
+        try (java.io.InputStream in = file.getInputStream()) {
+            return in.readNBytes(8);
+        } catch (java.io.IOException ex) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "文件读取失败");
+        }
+    }
+
+    /** Excel 文件头：xlsx 为 ZIP(PK..)，xls 为 OLE2(D0CF11E0A1B11AE1)。 */
+    private boolean magicMatches(String ext, byte[] head) {
+        if (head == null || head.length < 4) {
+            return false;
+        }
+        if ("xlsx".equals(ext)) {
+            return head[0] == 'P' && head[1] == 'K'
+                    && ((head[2] == 3 && head[3] == 4) || (head[2] == 5 && head[3] == 6)
+                    || (head[2] == 7 && head[3] == 8));
+        }
+        if ("xls".equals(ext)) {
+            return head.length >= 8 && (head[0] & 0xFF) == 0xD0 && (head[1] & 0xFF) == 0xCF
+                    && (head[2] & 0xFF) == 0x11 && (head[3] & 0xFF) == 0xE0
+                    && (head[4] & 0xFF) == 0xA1 && (head[5] & 0xFF) == 0xB1
+                    && (head[6] & 0xFF) == 0x1A && (head[7] & 0xFF) == 0xE1;
+        }
+        return false;
     }
 }

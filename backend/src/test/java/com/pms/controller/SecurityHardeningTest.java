@@ -70,7 +70,22 @@ class SecurityHardeningTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("X-Frame-Options", "DENY"))
-                .andExpect(header().exists("Content-Security-Policy"));
+                .andExpect(header().exists("Content-Security-Policy"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().exists("X-Request-Id"));
+    }
+
+    @Test
+    @DisplayName("错误响应（401）也带安全响应头与 requestId")
+    void securityHeadersOnError() throws Exception {
+        mockMvc.perform(get("/api/admin/users"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(1002))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().exists("Content-Security-Policy"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().exists("X-Request-Id"));
     }
 
     @Test
@@ -83,6 +98,11 @@ class SecurityHardeningTest {
                                 {"phone":"1234567","password":"%s"}
                                 """.formatted(big)))
                 .andExpect(status().isPayloadTooLarge())
-                .andExpect(jsonPath("$.code").value(40002));
+                .andExpect(jsonPath("$.code").value(40002))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().exists("Content-Security-Policy"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().exists("X-Request-Id"));
     }
 }

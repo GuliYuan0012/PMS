@@ -189,6 +189,7 @@ class LoginLogApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.list[0].result").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.list[0].phone").value(phone.substring(0, 3) + "****" + phone.substring(7)))
                 .andExpect(jsonPath("$.data.list[0].user_agent").value("UA-query"));
 
         mockMvc.perform(get("/api/admin/login-logs").param("result", "BAD").header("Authorization", adminToken))
@@ -223,6 +224,8 @@ class LoginLogApiTest {
         assertThat(rows.get(0)).contains("手机号", "IP", "User-Agent", "结果", "原因", "时间");
         assertThat(rows.stream().anyMatch(row -> row.contains("成功"))).isTrue();
         assertThat(rows.stream().anyMatch(row -> row.contains("失败"))).isTrue();
+        assertThat(rows.stream().anyMatch(row -> row.contains(phone.substring(0, 3) + "****" + phone.substring(7)))).isTrue();
+        assertThat(rows.stream().noneMatch(row -> row.contains(phone))).isTrue();
 
         Integer audits = jdbc.queryForObject(
                 "select count(*) from audit_logs where action = 'EXPORT_LOGIN_LOGS' and actor_id = ?",

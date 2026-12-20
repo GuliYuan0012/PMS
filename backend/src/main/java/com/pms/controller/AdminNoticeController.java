@@ -34,14 +34,14 @@ public class AdminNoticeController {
     }
 
     public record NoticeRequest(@NotBlank @Size(max = 100) String title,
-                                @NotBlank String content,
+                                @NotBlank @Size(max = 50000) String content,
                                 String scopeType,
                                 String scopeValue,
                                 String status) {
     }
 
     public record UpdateRequest(@NotBlank @Size(max = 100) String title,
-                                @NotBlank String content,
+                                @NotBlank @Size(max = 50000) String content,
                                 String scopeType,
                                 String scopeValue) {
     }

@@ -7,6 +7,11 @@
     import:
       - optional:file:../.env[.properties]
       - optional:file:.env[.properties]
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 10MB
+      file-size-threshold: 0
   web:
     resources:
       # 前端打包产物由构建流程拷贝到 static/，此处仅做兜底

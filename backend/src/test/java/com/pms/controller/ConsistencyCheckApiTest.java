@@ -1,6 +1,7 @@
 package com.pms.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -57,7 +58,8 @@ class ConsistencyCheckApiTest {
                 .andExpect(jsonPath("$.data.checks[?(@.key == 'parking_vehicle')]").isNotEmpty())
                 .andExpect(jsonPath("$.data.checks[?(@.key == 'account_balance_flow')]").isNotEmpty())
                 .andExpect(jsonPath("$.data.checks[?(@.key == 'inspection_repair_order')]").isNotEmpty())
-                .andExpect(jsonPath("$.data.checks[?(@.key == 'soft_deleted_project_buildings')]").isNotEmpty());
+                .andExpect(jsonPath("$.data.checks[?(@.key == 'soft_deleted_project_buildings')]").isNotEmpty())
+                .andExpect(header().exists("X-Request-Id"));
     }
 
     @Test

@@ -62,7 +62,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleUploadTooLarge(MaxUploadSizeExceededException ex) {
         log.warn("上传文件超限: {}", ex.getMessage());
-        return build(ErrorCode.BUSINESS_RULE, "图片不能超过 2MB");
+        return build(ErrorCode.BUSINESS_RULE, "文件不能超过 2MB");
     }
 
     /** 访问不存在的路径。 */

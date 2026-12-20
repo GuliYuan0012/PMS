@@ -52,10 +52,11 @@ class AdminUserApiTest {
     @Test
     @DisplayName("用户列表：超管可查，且不返回密码")
     void listOk() throws Exception {
-        mockMvc.perform(get("/api/admin/users").header("Authorization", admin))
+        mockMvc.perform(get("/api/admin/users").param("keyword", "13900008801").header("Authorization", admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.list").isArray())
+                .andExpect(jsonPath("$.data.list[0].phone").value("139****8801"))
                 .andExpect(jsonPath("$.data.list[0].password").doesNotExist());
     }
 

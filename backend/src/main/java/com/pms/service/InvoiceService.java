@@ -2,6 +2,7 @@ package com.pms.service;
 
 import com.pms.audit.Audit;
 import com.pms.common.BizException;
+import com.pms.common.SensitiveMasker;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
@@ -115,7 +116,9 @@ public class InvoiceService {
         args.add(userId);
         appendStatus(sql, args, status);
         sql.append(" order by i.id desc");
-        return paged(jdbc.queryForList(sql.toString(), args.toArray()), page, pageSize);
+        List<Map<String, Object>> myRows = jdbc.queryForList(sql.toString(), args.toArray());
+        SensitiveMasker.maskRows(myRows, "owner_phone");
+        return paged(myRows, page, pageSize);
     }
 
     // ---------------- 管理端查询 / 开票 / 作废 ----------------
@@ -145,7 +148,9 @@ public class InvoiceService {
             args.add(kw);
         }
         sql.append(" order by i.id desc");
-        return paged(jdbc.queryForList(sql.toString(), args.toArray()), page, pageSize);
+        List<Map<String, Object>> rows = jdbc.queryForList(sql.toString(), args.toArray());
+        SensitiveMasker.maskRows(rows, "owner_phone");
+        return paged(rows, page, pageSize);
     }
 
     @Transactional(readOnly = true)

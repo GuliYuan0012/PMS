@@ -1,6 +1,8 @@
 package com.pms.service;
 
+import com.pms.audit.AuditMasker;
 import com.pms.common.BizException;
+import com.pms.common.SensitiveMasker;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
 import java.math.BigDecimal;
@@ -95,7 +97,7 @@ public class ExportService {
                 String.valueOf(rs.getLong("bill_id")),
                 house(rs.getString("building_no"), rs.getString("unit_no"), rs.getString("room_no")),
                 nvl(rs.getString("payer_name")),
-                nvl(rs.getString("phone")),
+                SensitiveMasker.phone(nvl(rs.getString("phone"))),
                 nvl(rs.getString("channel")),
                 nvl(rs.getString("trade_no")),
                 money(rs.getLong("amount_fen")),
@@ -171,7 +173,7 @@ public class ExportService {
         args.add(offset);
         return jdbc.query(sql.toString(), (rs, i) -> new String[]{
                 String.valueOf(rs.getLong("id")),
-                nvl(rs.getString("phone")),
+                SensitiveMasker.phone(nvl(rs.getString("phone"))),
                 nvl(rs.getString("real_name")),
                 nvl(rs.getString("user_type")),
                 nvl(rs.getString("staff_role")),
@@ -196,6 +198,11 @@ public class ExportService {
                 "select a.id, a.actor_id, u.real_name as actor_name, a.action, a.target, "
                         + "a.detail_json, a.created_at from audit_logs a left join sys_user u on u.id = a.actor_id"
                         + where + " order by a.id desc limit ? offset ?", pageArgs.toArray());
+        for (Map<String, Object> row : list) {
+            if (row.get("detail_json") instanceof String detail) {
+                row.put("detail_json", AuditMasker.mask(detail));
+            }
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("list", list);
         out.put("total", total == null ? 0 : total);
@@ -218,7 +225,7 @@ public class ExportService {
                         nvl(rs.getString("actor_name")),
                         nvl(rs.getString("action")),
                         nvl(rs.getString("target")),
-                        nvl(rs.getString("detail_json")),
+                        AuditMasker.mask(nvl(rs.getString("detail_json"))),
                         ts(rs.getTimestamp("created_at"))
                 }, args.toArray());
     }

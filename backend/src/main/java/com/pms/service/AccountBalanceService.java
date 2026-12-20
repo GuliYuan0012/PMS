@@ -2,6 +2,7 @@ package com.pms.service;
 
 import com.pms.audit.Audit;
 import com.pms.common.BizException;
+import com.pms.common.SensitiveMasker;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
@@ -61,7 +62,9 @@ public class AccountBalanceService {
             args.add(kw);
         }
         sql.append(" order by a.id desc");
-        return paged(jdbc.queryForList(sql.toString(), args.toArray()), page, pageSize);
+        List<Map<String, Object>> rows = jdbc.queryForList(sql.toString(), args.toArray());
+        SensitiveMasker.maskRows(rows, "owner_phone");
+        return paged(rows, page, pageSize);
     }
 
     @Transactional(readOnly = true)

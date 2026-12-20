@@ -2,6 +2,7 @@ package com.pms.service;
 
 import com.pms.audit.Audit;
 import com.pms.common.BizException;
+import com.pms.common.SensitiveMasker;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
@@ -89,7 +90,9 @@ public class LeaseService {
             args.add(kw);
         }
         sql.append(" order by c.id desc");
-        return paged(jdbc.queryForList(sql.toString(), args.toArray()), page, pageSize);
+        List<Map<String, Object>> rows = jdbc.queryForList(sql.toString(), args.toArray());
+        SensitiveMasker.maskRows(rows, "lessee_phone");
+        return paged(rows, page, pageSize);
     }
 
     @Transactional(readOnly = true)
@@ -129,7 +132,9 @@ public class LeaseService {
         args.add(d);
         dataScopeService.appendProjectScope(sql, "c.project_id", args);
         sql.append(" order by c.end_date asc");
-        return jdbc.queryForList(sql.toString(), args.toArray());
+        List<Map<String, Object>> rows = jdbc.queryForList(sql.toString(), args.toArray());
+        SensitiveMasker.maskRows(rows, "lessee_phone");
+        return rows;
     }
 
     // ---------------- 写操作 ----------------

@@ -129,7 +129,8 @@ class ExportApiTest {
         assertThat(payRows.get(0)).contains("缴费ID", "交易号", "金额(元)", "付款人");
         assertThat(payRows.stream().anyMatch(row -> row.size() >= 9
                 && "11301".equals(row.get(0)) && "EXP-T-11301".equals(row.get(6))
-                && "123.45".equals(row.get(7)))).isTrue();
+                && "123.45".equals(row.get(7)) && "139****1311".equals(row.get(4)))).isTrue();
+        assertThat(payRows.stream().noneMatch(row -> row.contains("13900011311"))).isTrue();
 
         byte[] orderBytes = mockMvc.perform(get("/api/admin/repair-orders/export")
                         .header("Authorization", adminToken))
@@ -144,7 +145,8 @@ class ExportApiTest {
         List<List<String>> userRows = readWorkbook(userBytes);
         assertThat(userRows.get(0)).contains("用户ID", "手机号", "姓名", "用户类型");
         assertThat(userRows.stream().anyMatch(row -> row.size() >= 2
-                && "13900011311".equals(row.get(1)) && "RESIDENT".equals(row.get(3)))).isTrue();
+                && "139****1311".equals(row.get(1)) && "RESIDENT".equals(row.get(3)))).isTrue();
+        assertThat(userRows.stream().noneMatch(row -> row.contains("13900011311"))).isTrue();
         assertThat(userRows.stream().noneMatch(row -> row.contains("13900011306"))).isTrue();
 
         Integer audits = jdbc.queryForObject(

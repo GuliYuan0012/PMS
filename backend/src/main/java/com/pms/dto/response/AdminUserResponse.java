@@ -1,5 +1,6 @@
 package com.pms.dto.response;
 
+import com.pms.common.SensitiveMasker;
 import com.pms.entity.SysUser;
 import java.time.LocalDateTime;
 
@@ -14,7 +15,7 @@ public record AdminUserResponse(
         LocalDateTime createdAt
 ) {
     public static AdminUserResponse of(SysUser u) {
-        return new AdminUserResponse(u.getId(), u.getPhone(), u.getRealName(), u.getUserType(),
+        return new AdminUserResponse(u.getId(), SensitiveMasker.phone(u.getPhone()), u.getRealName(), u.getUserType(),
                 u.getStaffRole(), u.getStatus(), u.getCreatedAt());
     }
 }

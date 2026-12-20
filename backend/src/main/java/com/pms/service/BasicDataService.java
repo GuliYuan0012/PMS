@@ -2,6 +2,7 @@ package com.pms.service;
 
 import com.pms.audit.Audit;
 import com.pms.common.BizException;
+import com.pms.common.SensitiveMasker;
 import com.pms.common.ErrorCode;
 import com.pms.security.DataScopeService;
 import com.pms.security.OwnershipChecker;
@@ -91,10 +92,12 @@ public class BasicDataService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> residents(Long houseId) {
-        return jdbc.queryForList(
+        List<Map<String, Object>> rows = jdbc.queryForList(
                 "select r.id, r.user_id, r.role, r.status, r.start_date, r.end_date, u.real_name, u.phone "
                         + "from resident r left join sys_user u on u.id = r.user_id "
                         + "where r.house_id = ? order by r.id", houseId);
+        SensitiveMasker.maskRows(rows, "phone");
+        return rows;
     }
 
     @Transactional(rollbackFor = Exception.class)

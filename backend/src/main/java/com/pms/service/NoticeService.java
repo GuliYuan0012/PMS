@@ -2,6 +2,7 @@ package com.pms.service;
 
 import com.pms.audit.Audit;
 import com.pms.common.BizException;
+import com.pms.common.SensitiveMasker;
 import com.pms.common.ErrorCode;
 import com.pms.security.OwnershipChecker;
 import java.util.ArrayList;
@@ -146,9 +147,11 @@ public class NoticeService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> readers(Long id) {
-        return jdbc.queryForList(
+        List<Map<String, Object>> rows = jdbc.queryForList(
                 "select nr.user_id, u.real_name, u.phone, nr.read_at from notice_read nr "
                         + "left join sys_user u on u.id = nr.user_id where nr.notice_id = ? order by nr.read_at desc", id);
+        SensitiveMasker.maskRows(rows, "phone");
+        return rows;
     }
 
     // ---------------- 住户端 ----------------

@@ -1,6 +1,7 @@
 package com.pms.service;
 
 import com.pms.common.BizException;
+import com.pms.common.SensitiveMasker;
 import com.pms.common.ErrorCode;
 import com.pms.security.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
@@ -84,6 +85,7 @@ public class LoginLogService {
                         + "from login_log l left join sys_user u on u.id = l.user_id"
                         + where + " order by l.id desc limit ? offset ?", listArgs.toArray());
         Map<String, Object> out = new LinkedHashMap<>();
+        SensitiveMasker.maskRows(list, "phone");
         out.put("list", list);
         out.put("total", total == null ? 0 : total);
         return out;
@@ -103,7 +105,7 @@ public class LoginLogService {
                 (rs, i) -> new String[]{
                         String.valueOf(rs.getLong("id")),
                         rs.getObject("user_id") == null ? "" : String.valueOf(rs.getLong("user_id")),
-                        nvl(rs.getString("phone")),
+                        SensitiveMasker.phone(nvl(rs.getString("phone"))),
                         nvl(rs.getString("real_name")),
                         nvl(rs.getString("ip")),
                         nvl(rs.getString("user_agent")),
