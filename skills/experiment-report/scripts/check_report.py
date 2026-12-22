@@ -118,6 +118,11 @@ def main():
         if word in text:
             errors.append(f"疑似混入示例项目内容：{word}")
 
+    # 6.5 screenshot meta instructions in body/captions
+    for pat in [r"由本人截取", r"由本人插入", r"截取后插入", r"后插入"]:
+        if re.search(pat, text):
+            errors.append(f"正文/图注出现截图元说明（请删除）：{pat}")
+
     # 7. sensitive patterns
     sensitive_patterns = [
         r"DB_PASSWORD\s*[=:：]", r"DB_ROOT_PASSWORD\s*[=:：]",
